@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#00A84F">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ChachoLaGuagua">
+  <title>ChachoLaGuagua · Tenerife</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --verde: #00A84F;
+      --verde-vivid: #00C85E;
+      --verde-dark: #007E3B;
+      --lima: #C8FF3D;
+      --verde-soft: rgba(0, 168, 79, 0.11);
+      --bg: #F2F7F4;
+      --surface: #FFFFFF;
+      --surface-2: #F7FAF8;
+      --text: #0E1F17;
+      --muted: #5C7267;
+      --border: #DFEAE3;
+      --star: #FFB800;
+      --star-preview: #FFD866;
+      --danger: #EF4444;
+      --danger-soft: rgba(239, 68, 68, 0.11);
+      --warn: #D97706;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --shadow: 0 8px 28px -8px rgba(10, 45, 25, 0.1);
+      --shadow-sm: 0 2px 10px -2px rgba(10, 45, 25, 0.06);
+      --radius: 20px;
+      --radius-sm: 12px;
+      --glass: rgba(255, 255, 255, 0.84);
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #08110D;
+      --surface: #101D17;
+      --surface-2: #162720;
+      --text: #EEF7F2;
+      --muted: #8FA89B;
+      --border: #20362B;
+      --verde-soft: rgba(0, 200, 94, 0.16);
+      --warn: #FBBF24;
+      --shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
+      --shadow-sm: 0 2px 10px -2px rgba(0, 0, 0, 0.35);
+      --glass: rgba(16, 29, 23, 0.84);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 40px;
+      overflow-x: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* Fondo ambiental sutil */
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      overflow: hidden;
+    }
+    .bg-glow::before, .bg-glow::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.26;
+    }
+    .bg-glow::before {
+      width: 420px; height: 420px;
+      background: var(--verde-vivid);
+      top: -140px; left: -120px;
+    }
+    .bg-glow::after {
+      width: 380px; height: 380px;
+      background: var(--lima);
+      bottom: -140px; right: -100px;
+      opacity: 0.16;
+    }
+    [data-theme="dark"] .bg-glow::before { opacity: 0.14; }
+    [data-theme="dark"] .bg-glow::after { opacity: 0.08; }
+
+    /* Navbar superior */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, var(--verde-vivid), var(--verde-dark));
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+      box-shadow: 0 6px 16px -4px rgba(0, 168, 79, 0.5);
+      flex-shrink: 0;
+    }
+    .brand-text h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      line-height: 1.1;
+    }
+    .brand-text span {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .live-pill {
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--verde-soft);
+      color: var(--verde);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .live-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--verde-vivid);
+      box-shadow: 0 0 0 0 rgba(0, 200, 94, 0.7);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(0, 200, 94, 0.65); }
+      70% { box-shadow: 0 0 0 8px rgba(0, 200, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 200, 94, 0); }
+    }
+    .icon-btn {
+      width: 38px; height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 1.05rem;
+      transition: transform 0.15s, border-color 0.2s;
+    }
+    .icon-btn:hover { border-color: var(--verde); transform: translateY(-1px); }
+
+    /* Contenedor principal */
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 16px 14px 0;
+    }
+
+    /* Bento KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .kpi-card.accent {
+      background: linear-gradient(135deg, var(--verde), var(--verde-dark));
+      border-color: transparent;
+      color: #FFFFFF;
+    }
+    .kpi-card.accent .kpi-label, .kpi-card.accent .kpi-sub { color: rgba(255,255,255,0.85); }
+    .kpi-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+    .kpi-value {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 800;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Tabs móvil */
+    .mobile-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px;
+      border-radius: 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .m-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 10px 6px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .m-tab.active {
+      background: var(--verde);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px -2px rgba(0, 168, 79, 0.45);
+    }
+
+    /* Paneles y subvistas */
+    .workspace { display: block; }
+    .panel { display: none; }
+    .panel.mobile-active { display: block; }
+    .subview { display: none; }
+    .subview.active { display: block; }
+
+    /* Subtabs de ordenador */
+    .desktop-subtabs {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .segmented {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px;
+      border-radius: 14px;
+      gap: 4px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 8px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .seg-btn.active {
+      background: var(--verde);
+      color: #FFFFFF;
+    }
+
+    /* Tarjetas */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.2s;
+    }
+    .card-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-num {
+      width: 24px; height: 24px;
+      border-radius: 8px;
+      background: var(--verde-soft);
+      color: var(--verde);
+      display: grid;
+      place-items: center;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+      margin-top: 12px;
+    }
+    label:first-of-type { margin-top: 0; }
+
+    .form-hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+
+    /* 16px evita zoom forzado en iOS Safari */
+    input[type="text"], input[type="datetime-local"], textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 16px;
+      background: var(--surface-2);
+      color: var(--text);
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    textarea { resize: vertical; min-height: 68px; }
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--verde);
+      background: var(--surface);
+      box-shadow: 0 0 0 4px var(--verde-soft);
+    }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Chips */
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
+    .chip {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-2);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text);
+      transition: all 0.16s ease;
+    }
+    @media (hover: hover) {
+      .chip:hover { border-color: var(--verde); transform: translateY(-1px); }
+    }
+    .chip.selected {
+      background: var(--verde);
+      color: #FFFFFF;
+      border-color: var(--verde);
+      box-shadow: 0 4px 12px -3px rgba(0, 168, 79, 0.5);
+    }
+
+    /* Acordeones Chófer y Guagua */
+    .accordion { padding: 0; overflow: hidden; }
+    .accordion.open { border-color: var(--verde); box-shadow: var(--shadow); }
+    .acc-header {
+      width: 100%;
+      padding: 16px 18px;
+      background: transparent;
+      border: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      color: var(--text);
+      text-align: left;
+    }
+    .acc-left { display: flex; align-items: center; gap: 12px; }
+    .acc-icon {
+      width: 42px; height: 42px;
+      border-radius: 14px;
+      background: var(--verde-soft);
+      display: grid;
+      place-items: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+    .acc-title { font-family: 'Outfit', sans-serif; font-size: 1.06rem; font-weight: 700; display: block; }
+    .acc-sub { font-size: 0.76rem; color: var(--muted); font-weight: 500; }
+    .acc-meta { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .badge {
+      background: var(--verde-soft);
+      color: var(--verde);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.76rem;
+    }
+    .arrow {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      transition: transform 0.22s ease, background 0.2s, color 0.2s;
+    }
+    .accordion.open .arrow {
+      transform: rotate(180deg);
+      background: var(--verde);
+      color: #FFFFFF;
+    }
+    .acc-body {
+      display: none;
+      padding: 4px 18px 18px;
+      border-top: 1px solid var(--border);
+      animation: fadeSlide 0.2s ease;
+    }
+    .accordion.open .acc-body { display: block; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Estrellas y motivos */
+    .rating-block {
+      padding: 13px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .rating-block:last-of-type { border-bottom: none; }
+    .rating-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .rating-label-wrap { display: flex; flex-direction: column; gap: 2px; }
+    .rating-label { font-weight: 700; font-size: 0.93rem; }
+    .mood-row { display: flex; align-items: center; gap: 8px; min-height: 18px; }
+    .mood-tag { font-size: 0.74rem; font-weight: 700; color: var(--verde); }
+    .mood-tag.low { color: var(--danger); }
+    .mood-tag.mid { color: var(--warn); }
+    .clear-rate {
+      display: none;
+      background: none;
+      border: none;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 0;
+    }
+    .clear-rate.visible { display: inline; }
+    .clear-rate:hover { color: var(--danger); }
+
+    .stars { display: flex; gap: 3px; }
+    .star-btn {
+      background: none;
+      border: none;
+      font-size: 1.7rem;
+      color: var(--border);
+      cursor: pointer;
+      line-height: 1;
+      padding: 2px;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.12s;
+    }
+    .star-btn.preview { color: var(--star-preview); transform: scale(1.14); }
+    .star-btn.active { color: var(--star); text-shadow: 0 2px 10px rgba(255, 184, 0, 0.32); }
+    .star-btn:active { transform: scale(1.28); }
+
+    .reasons-box {
+      display: none;
+      margin-top: 10px;
+      background: var(--surface-2);
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      animation: fadeSlide 0.2s ease;
+    }
+    .reasons-box.visible { display: block; }
+    .reasons-title {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 8px;
+    }
+
+    /* Botón principal */
+    .btn-primary {
+      width: 100%;
+      padding: 15px 20px;
+      background: linear-gradient(135deg, var(--verde-vivid), var(--verde-dark));
+      color: #FFFFFF;
+      border: none;
+      border-radius: 16px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      box-shadow: 0 10px 24px -6px rgba(0, 168, 79, 0.55);
+      transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+    }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 28px -6px rgba(0, 168, 79, 0.65); }
+    .btn-primary:active:not(:disabled) { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    /* Buscador y filtros Comunidad */
+    .feed-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .search-row { display: flex; gap: 8px; }
+    .search-wrap { position: relative; flex: 1; }
+    .search-wrap input { padding-right: 38px; }
+    .search-clear {
+      display: none;
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: none;
+      background: var(--border);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      place-items: center;
+    }
+    .search-clear.visible { display: grid; }
+    .btn-refresh {
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .btn-refresh:hover { border-color: var(--verde); color: var(--verde); }
+
+    /* Tarjeta de reseña */
+    .review-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.18s, border-color 0.18s;
+    }
+    @media (hover: hover) {
+      .review-card:hover { border-color: rgba(0, 168, 79, 0.45); transform: translateY(-2px); }
+    }
+    .review-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .review-line-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .line-pill {
+      font-family: 'Outfit', sans-serif;
+      background: linear-gradient(135deg, var(--verde-vivid), var(--verde-dark));
+      color: #FFFFFF;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      letter-spacing: 0.3px;
+    }
+    .score-pill {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 0.86rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .score-high { background: var(--verde-soft); color: var(--verde); }
+    .score-mid { background: var(--warn-soft); color: var(--warn); }
+    .score-low { background: var(--danger-soft); color: var(--danger); }
+
+    .bus-pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 8px;
+    }
+    .sentido-line {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 5px;
+      font-weight: 500;
+    }
+    .timestamps {
+      text-align: right;
+      font-size: 0.74rem;
+      color: var(--muted);
+      line-height: 1.45;
+      flex-shrink: 0;
+    }
+    .time-ago { font-weight: 700; color: var(--text); font-size: 0.78rem; }
+
+    .review-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .review-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+    }
+    .review-box-head {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      font-size: 0.88rem;
+      margin-bottom: 8px;
+      color: var(--verde);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .review-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      margin: 5px 0;
+    }
+    .motivo-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1px 8px;
+      border-radius: 999px;
+      margin-left: 4px;
+    }
+    .stars-inline { color: var(--star); white-space: nowrap; letter-spacing: 1px; font-size: 0.9rem; }
+    .comment-text {
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.85rem;
+      line-height: 1.45;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    /* Ranking */
+    .rank-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.16s, border-color 0.2s, box-shadow 0.2s;
+    }
+    @media (hover: hover) {
+      .rank-card:hover {
+        border-color: var(--verde);
+        transform: translateY(-2px);
+        box-shadow: var(--shadow);
+      }
+    }
+    .rank-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .rank-left { display: flex; align-items: center; gap: 12px; }
+    .rank-pos {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 1rem;
+      width: 34px; height: 34px;
+      border-radius: 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .rank-pos.top1 { background: #FEF3C7; color: #B45309; border-color: #FCD34D; }
+    .rank-pos.top2 { background: #E5E7EB; color: #374151; border-color: #D1D5DB; }
+    .rank-pos.top3 { background: #FFEDD5; color: #9A3412; border-color: #FDBA74; }
+    .rank-bars {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .bar-wrap { display: flex; flex-direction: column; gap: 4px; font-size: 0.76rem; color: var(--muted); }
+    .bar-head { display: flex; justify-content: space-between; font-weight: 700; }
+    .bar-track {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--verde), var(--verde-vivid));
+      transition: width 0.5s ease;
+    }
+    .rank-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    /* Pie de página independiente */
+    .site-footer {
+      max-width: 1240px;
+      margin: 28px auto 0;
+      padding: 18px 14px 0;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.76rem;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    .site-footer strong { color: var(--text); }
+
+    /* Estados vacíos y Toast */
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 18px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      font-size: 0.92rem;
+    }
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #0E1F17;
+      color: #FFFFFF;
+      padding: 13px 20px;
+      border-radius: 14px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.3);
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast.ok { background: var(--verde-dark); }
+    .toast.error { background: #B91C1C; }
+
+    /* ============================================================
+       MODO ORDENADOR (>= 960px): Dashboard Bento 2 columnas
+       ============================================================ */
+    @media (min-width: 960px) {
+      .container { padding: 24px 24px 0; }
+      .site-footer { padding: 20px 24px 0; }
+      .live-pill { display: inline-flex; }
+      .kpi-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+      .kpi-card { padding: 18px 20px; }
+      .kpi-value { font-size: 1.85rem; }
+
+      .mobile-tabs { display: none; }
+      .desktop-subtabs { display: flex; }
+      .mobile-only-refresh { display: none; }
+
+      input[type="text"], input[type="datetime-local"], textarea { font-size: 0.92rem; }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: 440px 1fr;
+        gap: 24px;
+        align-items: start;
+      }
+      #panel-valorar {
+        display: block;
+        position: sticky;
+        top: 80px;
+        max-height: calc(100vh - 96px);
+        overflow-y: auto;
+        padding-right: 6px;
+        padding-bottom: 12px;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) transparent;
+      }
+      #panel-valorar::-webkit-scrollbar { width: 6px; }
+      #panel-valorar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+
+      #panel-explore { display: block; min-width: 0; }
+
+      .review-grid.two-cols { grid-template-columns: 1fr 1fr; }
+
+      .toast {
+        left: auto;
+        right: 26px;
+        transform: translateY(100px);
+      }
+      .toast.show { transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-logo">🚌</div>
+      <div class="brand-text">
+        <h1>ChachoLaGuagua</h1>
+        <span>Pulso real de las guaguas en Tenerife</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="live-pill">
+        <span class="live-dot"></span>
+        <span>En directo · Tenerife</span>
+      </div>
+      <button type="button" class="icon-btn" id="themeBtn" onclick="toggleTheme()" aria-label="Cambiar modo oscuro o claro" title="Cambiar modo oscuro/claro">🌙</button>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <!-- BENTO KPIs -->
+  <section class="kpi-grid">
+    <div class="kpi-card accent">
+      <span class="kpi-label">Reseñas en Tenerife</span>
+      <span class="kpi-value" id="kpiTotal">—</span>
+      <span class="kpi-sub">Trayectos registrados</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Nota media global</span>
+      <span class="kpi-value" id="kpiAvg">—</span>
+      <span class="kpi-sub" id="kpiSplit">Chófer · Guagua</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">🏆 Mejor línea</span>
+      <span class="kpi-value" id="kpiBest">—</span>
+      <span class="kpi-sub" id="kpiBestSub">Sin datos aún</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">🔥 Más comentada</span>
+      <span class="kpi-value" id="kpiHot">—</span>
+      <span class="kpi-sub" id="kpiHotSub">Sin datos aún</span>
+    </div>
+  </section>
+
+  <!-- NAVEGACIÓN MÓVIL -->
+  <nav class="mobile-tabs">
+    <button type="button" class="m-tab active" data-tab="valorar" onclick="switchMobileTab('valorar')">✍️ Valorar</button>
+    <button type="button" class="m-tab" data-tab="comunidad" onclick="switchMobileTab('comunidad')">💬 Comunidad</button>
+    <button type="button" class="m-tab" data-tab="ranking" onclick="switchMobileTab('ranking')">🏆 Ranking</button>
+  </nav>
+
+  <!-- WORKSPACE -->
+  <div class="workspace">
+    <!-- COLUMNA IZQUIERDA: FORMULARIO -->
+    <section id="panel-valorar" class="panel mobile-active">
+      <div class="card">
+        <div class="card-title"><span class="step-num">1</span> Datos de tu guagua</div>
+
+        <label for="linea">Línea *</label>
+        <div class="chips" id="quickLines">
+          <button type="button" class="chip" onclick="selectLine('015')">015</button>
+          <button type="button" class="chip" onclick="selectLine('102')">102</button>
+          <button type="button" class="chip" onclick="selectLine('110')">110</button>
+          <button type="button" class="chip" onclick="selectLine('014')">014</button>
+          <button type="button" class="chip" onclick="selectLine('103')">103</button>
+          <button type="button" class="chip" onclick="selectLine('050')">050</button>
+        </div>
+        <input type="text" id="linea" placeholder="O escribe cualquier línea (ej. 026, 905...)" maxlength="12" oninput="syncLineChips()">
+
+        <div class="row-2">
+          <div>
+            <label for="sentido">Sentido (opcional)</label>
+            <input type="text" id="sentido" placeholder="Ej. Hacia SC / Norte" maxlength="40">
+          </div>
+          <div>
+            <label for="numGuagua">Nº guagua (opcional)</label>
+            <input type="text" id="numGuagua" placeholder="Ej. 4512" maxlength="10">
+          </div>
+        </div>
+
+        <label for="fechaViaje">Fecha y hora del viaje *</label>
+        <div class="chips" id="timeChips">
+          <button type="button" class="chip selected" data-offset="0" onclick="setTripTimeOffset(0, this)">Ahora</button>
+          <button type="button" class="chip" data-offset="15" onclick="setTripTimeOffset(15, this)">Hace 15m</button>
+          <button type="button" class="chip" data-offset="30" onclick="setTripTimeOffset(30, this)">Hace 30m</button>
+        </div>
+        <input type="datetime-local" id="fechaViaje" oninput="clearTimeChips()">
+      </div>
+
+      <!-- ACORDEÓN CHÓFER -->
+      <div class="card accordion" id="acc-chofer">
+        <button type="button" class="acc-header" aria-expanded="false" onclick="toggleAcc('acc-chofer', this)">
+          <div class="acc-left">
+            <div class="acc-icon">🧑‍✈️</div>
+            <div>
+              <span class="acc-title">Chófer</span>
+              <span class="acc-sub">Amabilidad y conducción</span>
+            </div>
+          </div>
+          <div class="acc-meta">
+            <span class="badge" id="badge-chofer">0/2</span>
+            <span class="arrow">▼</span>
+          </div>
+        </button>
+        <div class="acc-body">
+          <div id="mount-chofer_amabilidad"></div>
+          <div id="mount-chofer_conduccion"></div>
+          <label for="choferComentario">Comentario sobre el chófer (opcional)</label>
+          <textarea id="choferComentario" rows="2" maxlength="300" placeholder="Cuenta tu experiencia de forma constructiva..."></textarea>
+          <div class="form-hint">Respeta la privacidad: no incluyas nombres propios, descripciones personales ni insultos.</div>
+        </div>
+      </div>
+
+      <!-- ACORDEÓN GUAGUA -->
+      <div class="card accordion" id="acc-guagua">
+        <button type="button" class="acc-header" aria-expanded="false" onclick="toggleAcc('acc-guagua', this)">
+          <div class="acc-left">
+            <div class="acc-icon">🚌</div>
+            <div>
+              <span class="acc-title">Guagua</span>
+              <span class="acc-sub">Limpieza, accesibilidad y mantenimiento</span>
+            </div>
+          </div>
+          <div class="acc-meta">
+            <span class="badge" id="badge-guagua">0/3</span>
+            <span class="arrow">▼</span>
+          </div>
+        </button>
+        <div class="acc-body">
+          <div id="mount-guagua_limpieza"></div>
+          <div id="mount-guagua_accesibilidad"></div>
+          <div id="mount-guagua_mantenimiento"></div>
+          <label for="guaguaComentario">Comentario sobre la guagua (opcional)</label>
+          <textarea id="guaguaComentario" rows="2" maxlength="300" placeholder="Ej. Aire acondicionado, estado de asientos, rampa..."></textarea>
+        </div>
+      </div>
+
+      <button type="button" class="btn-primary" id="btnSubmit" onclick="enviarResena()">Publicar reseña ✨</button>
+    </section>
+
+    <!-- COLUMNA DERECHA (PC) / PESTAÑAS EXPLORAR (MÓVIL) -->
+    <section id="panel-explore" class="panel">
+      <div class="desktop-subtabs">
+        <div class="segmented">
+          <button type="button" class="seg-btn active" id="seg-comunidad" onclick="switchDesktopSub('comunidad')">💬 Comunidad en vivo</button>
+          <button type="button" class="seg-btn" id="seg-ranking" onclick="switchDesktopSub('ranking')">🏆 Ranking de líneas</button>
+        </div>
+        <button type="button" class="btn-refresh" style="padding: 9px 14px;" onclick="cargarResenas(true)">↻ Actualizar</button>
+      </div>
+
+      <!-- SUBVISTA COMUNIDAD -->
+      <div id="sub-comunidad" class="subview active">
+        <div class="feed-controls">
+          <div class="search-row">
+            <div class="search-wrap">
+              <input type="text" id="filtroLinea" placeholder="Buscar por línea (015), sentido o nº de guagua..." oninput="onSearchInput()">
+              <button type="button" class="search-clear" id="searchClear" aria-label="Limpiar búsqueda" onclick="clearSearch()">✕</button>
+            </div>
+            <button type="button" class="btn-refresh mobile-only-refresh" aria-label="Actualizar reseñas" onclick="cargarResenas(true)">↻</button>
+          </div>
+          <div class="chips" id="moodFilters">
+            <button type="button" class="chip selected" onclick="setMoodFilter('all', this)">Todas</button>
+            <button type="button" class="chip" onclick="setMoodFilter('top', this)">⭐ Top (4–5)</button>
+            <button type="button" class="chip" onclick="setMoodFilter('low', this)">🚨 Alertas (1–2)</button>
+          </div>
+        </div>
+        <div id="feed"></div>
+      </div>
+
+      <!-- SUBVISTA RANKING -->
+      <div id="sub-ranking" class="subview">
+        <div id="rankingList"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<footer class="site-footer">
+  <strong>ChachoLaGuagua</strong> es una iniciativa ciudadana independiente creada por y para viajeros de Tenerife.<br>
+  No es una plataforma oficial ni está afiliada, patrocinada o respaldada por ninguna empresa de transporte público.
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+  // =========================================================================
+  // CONEXIÓN SUPABASE
+  // =========================================================================
+  const SUPABASE_URL = 'https://rmgmxnzulouwlhefxmgw.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_kKvjzi6xPfyLPZYvzfvbKQ_NdfbdMeS';
+  // =========================================================================
+
+  const db = (window.supabase && typeof window.supabase.createClient === 'function')
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    : null;
+
+  const MOOD_LABELS = {
+    1: { text: 'Fatal 😤', cls: 'low' },
+    2: { text: 'Mejorable 😕', cls: 'low' },
+    3: { text: 'Normal 😐', cls: 'mid' },
+    4: { text: 'Muy bien 😊', cls: '' },
+    5: { text: 'De locos 🔥', cls: '' }
+  };
+
+  const CATEGORIES = {
+    chofer_amabilidad: {
+      group: 'chofer', label: 'Amabilidad',
+      reasons: {
+        bajo: ['Trato seco o borde', 'Ignoró una duda', 'Prisas al subir/bajar'],
+        medio: ['Trato correcto sin más', 'Poco comunicativo', 'Normal, mucha gente'],
+        alto: ['Trato de 10 y cercano', 'Esperó a pasajeros', 'Ayudó con tarifas/paradas']
+      }
+    },
+    chofer_conduccion: {
+      group: 'chofer', label: 'Conducción',
+      reasons: {
+        bajo: ['Frenazos muy bruscos', 'Demasiado rápido en curvas', 'Acelerones sin avisar'],
+        medio: ['Algún frenazo puntual', 'Conducción normal', 'Mucho tráfico en ruta'],
+        alto: ['Trayecto súper suave', 'Muy seguro en curvas', 'Paradas sin tirones']
+      }
+    },
+    guagua_limpieza: {
+      group: 'guagua', label: 'Limpieza',
+      reasons: {
+        bajo: ['Basura o manchas', 'Mal olor en cabina', 'Asientos/cristales sucios'],
+        medio: ['Algún papel suelto', 'Aceptable para la hora', 'Cristales algo sucios'],
+        alto: ['Impecable y sin basura', 'Olor fresco y limpia', 'Asientos y suelo perfectos']
+      }
+    },
+    guagua_accesibilidad: {
+      group: 'guagua', label: 'Accesibilidad',
+      reasons: {
+        bajo: ['Rampa averiada o sin usar', 'Zona reservada ocupada', 'No bajó la suspensión'],
+        medio: ['Acceso justo pero bien', 'Sin aviso visual/sonoro', 'Pasillo estrecho'],
+        alto: ['Rampa y acceso de 10', 'Bajó la guagua al parar', 'Espacio amplio y libre']
+      }
+    },
+    guagua_mantenimiento: {
+      group: 'guagua', label: 'Mantenimiento',
+      reasons: {
+        bajo: ['Aire roto o extremo', 'Asientos/timbres rotos', 'Ruidos o vibración fuerte'],
+        medio: ['Guagua vieja pero cumple', 'Climatización mejorable', 'Algún timbre no va'],
+        alto: ['Temperatura ideal', 'Guagua nueva o cuidada', 'Todo funciona perfecto']
+      }
+    }
+  };
+
+  const state = {};
+  let cachedReviews = [];
+  let currentMoodFilter = 'all';
+  let toastTimer = null;
+
+  function init() {
+    initTheme();
+    const nowBtn = document.querySelector('#timeChips .chip[data-offset="0"]');
+    setTripTimeOffset(0, nowBtn);
+
+    Object.keys(CATEGORIES).forEach(key => {
+      state[key] = { score: 0, motivo: '' };
+      const container = document.getElementById('mount-' + key);
+      container.innerHTML = `
+        <div class="rating-block">
+          <div class="rating-top">
+            <div class="rating-label-wrap">
+              <span class="rating-label">${CATEGORIES[key].label}</span>
+              <div class="mood-row">
+                <span class="mood-tag" id="mood-${key}"></span>
+                <button type="button" class="clear-rate" id="clear-${key}" onclick="clearScore('${key}')">Quitar</button>
+              </div>
+            </div>
+            <div class="stars" id="stars-${key}" onmouseleave="clearPreview('${key}')">
+              ${[1,2,3,4,5].map(n => `
+                <button type="button" class="star-btn" aria-label="${n} estrellas en ${CATEGORIES[key].label}"
+                  onmouseenter="previewScore('${key}', ${n})"
+                  onclick="setScore('${key}', ${n})">★</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="reasons-box" id="reasons-${key}">
+            <div class="reasons-title">¿Por qué esa nota?</div>
+            <div class="chips" id="chips-${key}"></div>
+          </div>
+        </div>
+      `;
+    });
+
+    if (!db) {
+      document.getElementById('feed').innerHTML =
+        '<div class="empty">No se pudo cargar la conexión con el servidor. Comprueba tu conexión a internet y recarga la página.</div>';
+      return;
+    }
+
+    cargarResenas();
+  }
+
+  /* Tema Claro / Oscuro seguro en modo privado */
+  function safeStorageGet(k) {
+    try { return localStorage.getItem(k); } catch { return null; }
+  }
+  function safeStorageSet(k, v) {
+    try { localStorage.setItem(k, v); } catch {}
+  }
+  function initTheme() {
+    const saved = safeStorageGet('chacholaguagua_theme') || 'light';
+    document.documentElement.setAttribute('data-theme', saved);
+    document.getElementById('themeBtn').textContent = saved === 'dark' ? '☀️' : '🌙';
+  }
+  function toggleTheme() {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    safeStorageSet('chacholaguagua_theme', next);
+    document.getElementById('themeBtn').textContent = next === 'dark' ? '☀️' : '🌙';
+  }
+
+  /* Navegación Móvil y PC */
+  function switchMobileTab(tab) {
+    document.querySelectorAll('.m-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    const pVal = document.getElementById('panel-valorar');
+    const pExp = document.getElementById('panel-explore');
+
+    if (tab === 'valorar') {
+      pVal.classList.add('mobile-active');
+      pExp.classList.remove('mobile-active');
+    } else {
+      pVal.classList.remove('mobile-active');
+      pExp.classList.add('mobile-active');
+      switchDesktopSub(tab);
+    }
+  }
+
+  function switchDesktopSub(sub) {
+    document.getElementById('seg-comunidad').classList.toggle('active', sub === 'comunidad');
+    document.getElementById('seg-ranking').classList.toggle('active', sub === 'ranking');
+    document.getElementById('sub-comunidad').classList.toggle('active', sub === 'comunidad');
+    document.getElementById('sub-ranking').classList.toggle('active', sub === 'ranking');
+    document.querySelectorAll('.m-tab').forEach(b => {
+      if (b.dataset.tab !== 'valorar') {
+        b.classList.toggle('active', b.dataset.tab === sub && document.getElementById('panel-explore').classList.contains('mobile-active'));
+      }
+    });
+  }
+
+  /* Tiempo del viaje */
+  function setTripTimeOffset(minutesAgo, btnEl) {
+    const d = new Date(Date.now() - minutesAgo * 60000);
+    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+    document.getElementById('fechaViaje').value = local.toISOString().slice(0, 16);
+    clearTimeChips();
+    if (btnEl) btnEl.classList.add('selected');
+  }
+  function clearTimeChips() {
+    document.querySelectorAll('#timeChips .chip').forEach(c => c.classList.remove('selected'));
+  }
+
+  /* Línea */
+  function normalizeLinea(raw) {
+    return String(raw || '')
+      .trim()
+      .toUpperCase()
+      .replace(/^L[IÍ]NEA\s*/i, '')
+      .replace(/\s+/g, '');
+  }
+  function selectLine(val) {
+    document.getElementById('linea').value = val;
+    syncLineChips();
+  }
+  function syncLineChips() {
+    const cur = normalizeLinea(document.getElementById('linea').value);
+    document.querySelectorAll('#quickLines .chip').forEach(c => {
+      c.classList.toggle('selected', c.textContent === cur);
+    });
+  }
+
+  /* Acordeones */
+  function toggleAcc(id, headerBtn) {
+    const el = document.getElementById(id);
+    const isOpen = el.classList.toggle('open');
+    if (headerBtn) headerBtn.setAttribute('aria-expanded', String(isOpen));
+  }
+
+  /* Estrellas */
+  function previewScore(key, n) {
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    document.querySelectorAll(`#stars-${key} .star-btn`).forEach((btn, idx) => {
+      btn.classList.toggle('preview', idx < n);
+    });
+  }
+  function clearPreview(key) {
+    document.querySelectorAll(`#stars-${key} .star-btn`).forEach(btn => btn.classList.remove('preview'));
+  }
+
+  function setScore(key, score) {
+    clearPreview(key);
+    state[key].score = score;
+    state[key].motivo = '';
+
+    document.querySelectorAll(`#stars-${key} .star-btn`).forEach((btn, idx) => {
+      btn.classList.toggle('active', idx < score);
+    });
+
+    const moodEl = document.getElementById(`mood-${key}`);
+    moodEl.textContent = MOOD_LABELS[score].text;
+    moodEl.className = 'mood-tag ' + MOOD_LABELS[score].cls;
+    document.getElementById(`clear-${key}`).classList.add('visible');
+
+    const tier = score <= 2 ? 'bajo' : score === 3 ? 'medio' : 'alto';
+    const options = CATEGORIES[key].reasons[tier];
+    document.getElementById(`chips-${key}`).innerHTML = options.map(opt =>
+      `<button type="button" class="chip" onclick="selectReason('${key}', this)">${esc(opt)}</button>`
+    ).join('');
+
+    document.getElementById(`reasons-${key}`).classList.add('visible');
+    updateBadges();
+  }
+
+  function clearScore(key) {
+    state[key] = { score: 0, motivo: '' };
+    document.querySelectorAll(`#stars-${key} .star-btn`).forEach(b => b.classList.remove('active', 'preview'));
+    document.getElementById(`reasons-${key}`).classList.remove('visible');
+    document.getElementById(`mood-${key}`).textContent = '';
+    document.getElementById(`clear-${key}`).classList.remove('visible');
+    updateBadges();
+  }
+
+  function selectReason(key, btn) {
+    const already = btn.classList.contains('selected');
+    document.querySelectorAll(`#chips-${key} .chip`).forEach(c => c.classList.remove('selected'));
+    if (!already) {
+      btn.classList.add('selected');
+      state[key].motivo = btn.textContent;
+    } else {
+      state[key].motivo = '';
+    }
+  }
+
+  function updateBadges() {
+    const cCount = (state.chofer_amabilidad.score > 0 ? 1 : 0) + (state.chofer_conduccion.score > 0 ? 1 : 0);
+    const gCount = (state.guagua_limpieza.score > 0 ? 1 : 0) + (state.guagua_accesibilidad.score > 0 ? 1 : 0) + (state.guagua_mantenimiento.score > 0 ? 1 : 0);
+    document.getElementById('badge-chofer').textContent = `${cCount}/2`;
+    document.getElementById('badge-guagua').textContent = `${gCount}/3`;
+  }
+
+  function showToast(text, type = 'ok') {
+    const el = document.getElementById('toast');
+    el.textContent = text;
+    el.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  }
+
+  /* Enviar reseña */
+  async function enviarResena() {
+    if (!db) return showToast('Sin conexión con el servidor. Recarga la página.', 'error');
+
+    const linea = normalizeLinea(document.getElementById('linea').value);
+    const fechaViajeVal = document.getElementById('fechaViaje').value;
+    const totalScores = Object.values(state).filter(s => s.score > 0).length;
+
+    if (!linea) return showToast('Indica la línea de guagua 🚌', 'error');
+    if (!fechaViajeVal) return showToast('Indica la fecha y hora del viaje 🕒', 'error');
+
+    const fechaDate = new Date(fechaViajeVal);
+    if (isNaN(fechaDate.getTime())) return showToast('La fecha del viaje no es válida.', 'error');
+    if (fechaDate.getTime() > Date.now() + 5 * 60000) {
+      return showToast('La hora del viaje no puede ser en el futuro 🕒', 'error');
+    }
+
+    if (totalScores === 0) return showToast('Puntúa al menos una categoría en Chófer o Guagua ⭐', 'error');
+
+    const btn = document.getElementById('btnSubmit');
+    btn.disabled = true;
+    btn.textContent = 'Publicando...';
+
+    const payload = {
+      linea,
+      sentido: document.getElementById('sentido').value.trim() || null,
+      num_guagua: document.getElementById('numGuagua').value.trim() || null,
+      fecha_hora_viaje: fechaDate.toISOString(),
+      chofer_amabilidad: state.chofer_amabilidad.score || null,
+      chofer_amabilidad_motivo: state.chofer_amabilidad.motivo || null,
+      chofer_conduccion: state.chofer_conduccion.score || null,
+      chofer_conduccion_motivo: state.chofer_conduccion.motivo || null,
+      chofer_comentario: document.getElementById('choferComentario').value.trim() || null,
+      guagua_limpieza: state.guagua_limpieza.score || null,
+      guagua_limpieza_motivo: state.guagua_limpieza.motivo || null,
+      guagua_accesibilidad: state.guagua_accesibilidad.score || null,
+      guagua_accesibilidad_motivo: state.guagua_accesibilidad.motivo || null,
+      guagua_mantenimiento: state.guagua_mantenimiento.score || null,
+      guagua_mantenimiento_motivo: state.guagua_mantenimiento.motivo || null,
+      guagua_comentario: document.getElementById('guaguaComentario').value.trim() || null
+    };
+
+    try {
+      const { error } = await db.from('resenas').insert([payload]);
+      if (error) {
+        showToast('Error al guardar: ' + error.message, 'error');
+        return;
+      }
+
+      resetForm();
+      showToast('¡Reseña publicada en directo! 🚌✨', 'ok');
+      await cargarResenas();
+
+      if (window.innerWidth < 960) {
+        switchMobileTab('comunidad');
+      } else {
+        switchDesktopSub('comunidad');
+      }
+    } catch {
+      showToast('Error de red. Comprueba tu conexión e inténtalo de nuevo.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Publicar reseña ✨';
+    }
+  }
+
+  function resetForm() {
+    document.getElementById('linea').value = '';
+    document.getElementById('sentido').value = '';
+    document.getElementById('numGuagua').value = '';
+    document.getElementById('choferComentario').value = '';
+    document.getElementById('guaguaComentario').value = '';
+    syncLineChips();
+
+    const nowBtn = document.querySelector('#timeChips .chip[data-offset="0"]');
+    setTripTimeOffset(0, nowBtn);
+
+    Object.keys(CATEGORIES).forEach(key => clearScore(key));
+  }
+
+  /* Cargar reseñas */
+  async function cargarResenas(manual = false) {
+    if (!db) return;
+    const feed = document.getElementById('feed');
+    if (!cachedReviews.length) {
+      feed.innerHTML = '<div class="empty">Cargando trayectos en directo...</div>';
+    }
+
+    try {
+      const { data, error } = await db
+        .from('resenas')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(200);
+
+      if (error) {
+        feed.innerHTML = `<div class="empty">Error al cargar: ${esc(error.message)}</div>`;
+        return;
+      }
+
+      cachedReviews = data || [];
+      updateKPIs();
+      renderReviews();
+      renderRanking();
+      if (manual) showToast('Reseñas actualizadas', 'ok');
+    } catch {
+      feed.innerHTML = '<div class="empty">No se pudo conectar. Comprueba tu conexión a internet.</div>';
+    }
+  }
+
+  function getReviewScores(r) {
+    const valid = v => typeof v === 'number' && v >= 1 && v <= 5;
+    const chofer = [r.chofer_amabilidad, r.chofer_conduccion].filter(valid);
+    const guagua = [r.guagua_limpieza, r.guagua_accesibilidad, r.guagua_mantenimiento].filter(valid);
+    const all = [...chofer, ...guagua];
+    const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+    return { overall: avg(all), chofer: avg(chofer), guagua: avg(guagua) };
+  }
+
+  function buildLineStats() {
+    const map = {};
+    cachedReviews.forEach(r => {
+      const lineaKey = normalizeLinea(r.linea) || 'SIN LÍNEA';
+      const s = getReviewScores(r);
+      if (!map[lineaKey]) {
+        map[lineaKey] = { linea: lineaKey, count: 0, all: [], chofer: [], guagua: [], motivos: {} };
+      }
+      const entry = map[lineaKey];
+      entry.count++;
+      if (s.overall !== null) entry.all.push(s.overall);
+      if (s.chofer !== null) entry.chofer.push(s.chofer);
+      if (s.guagua !== null) entry.guagua.push(s.guagua);
+
+      [
+        r.chofer_amabilidad_motivo, r.chofer_conduccion_motivo,
+        r.guagua_limpieza_motivo, r.guagua_accesibilidad_motivo, r.guagua_mantenimiento_motivo
+      ].filter(Boolean).forEach(m => {
+        entry.motivos[m] = (entry.motivos[m] || 0) + 1;
+      });
+    });
+
+    const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+    return Object.values(map)
+      .filter(item => item.all.length > 0)
+      .map(item => {
+        const topMotivo = Object.entries(item.motivos).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+        return {
+          linea: item.linea,
+          count: item.count,
+          avg: avg(item.all),
+          choferAvg: avg(item.chofer),
+          guaguaAvg: avg(item.guagua),
+          topMotivo
+        };
+      });
+  }
+
+  function updateKPIs() {
+    const total = cachedReviews.length;
+    document.getElementById('kpiTotal').textContent = total;
+
+    if (!total) {
+      document.getElementById('kpiAvg').textContent = '—';
+      document.getElementById('kpiSplit').textContent = 'Chófer · Guagua';
+      document.getElementById('kpiBest').textContent = '—';
+      document.getElementById('kpiBestSub').textContent = 'Sin datos aún';
+      document.getElementById('kpiHot').textContent = '—';
+      document.getElementById('kpiHotSub').textContent = 'Sin datos aún';
+      return;
+    }
+
+    let sumAll = 0, nAll = 0, sumC = 0, nC = 0, sumG = 0, nG = 0;
+    cachedReviews.forEach(r => {
+      const s = getReviewScores(r);
+      if (s.overall !== null) { sumAll += s.overall; nAll++; }
+      if (s.chofer !== null) { sumC += s.chofer; nC++; }
+      if (s.guagua !== null) { sumG += s.guagua; nG++; }
+    });
+
+    document.getElementById('kpiAvg').textContent = nAll ? (sumAll / nAll).toFixed(1) + ' ★' : '—';
+    document.getElementById('kpiSplit').textContent =
+      `Chófer ${nC ? (sumC / nC).toFixed(1) : '—'} · Guagua ${nG ? (sumG / nG).toFixed(1) : '—'}`;
+
+    const lines = buildLineStats();
+    const best = [...lines].sort((a, b) => b.avg - a.avg || b.count - a.count)[0];
+    const hot = [...lines].sort((a, b) => b.count - a.count || b.avg - a.avg)[0];
+
+    if (best) {
+      document.getElementById('kpiBest').textContent = 'Línea ' + best.linea;
+      document.getElementById('kpiBestSub').textContent = `${best.avg.toFixed(1)} ★ de media`;
+    }
+    if (hot) {
+      document.getElementById('kpiHot').textContent = 'Línea ' + hot.linea;
+      document.getElementById('kpiHotSub').textContent = `${hot.count} ${hot.count === 1 ? 'reseña' : 'reseñas'}`;
+    }
+  }
+
+  /* Búsqueda y filtros */
+  function onSearchInput() {
+    const val = document.getElementById('filtroLinea').value;
+    document.getElementById('searchClear').classList.toggle('visible', val.length > 0);
+    renderReviews();
+  }
+  function clearSearch() {
+    document.getElementById('filtroLinea').value = '';
+    onSearchInput();
+  }
+  function setMoodFilter(mode, btn) {
+    currentMoodFilter = mode;
+    document.querySelectorAll('#moodFilters .chip').forEach(c => c.classList.remove('selected'));
+    btn.classList.add('selected');
+    renderReviews();
+  }
+
+  function renderReviews() {
+    const feed = document.getElementById('feed');
+    const q = document.getElementById('filtroLinea').value.trim().toLowerCase();
+
+    const list = cachedReviews.filter(r => {
+      const lineaTxt = String(r.linea || '').toLowerCase();
+      const matchesText = !q ||
+        lineaTxt.includes(q) ||
+        (r.sentido && r.sentido.toLowerCase().includes(q)) ||
+        (r.num_guagua && r.num_guagua.toLowerCase().includes(q));
+      if (!matchesText) return false;
+
+      const avg = getReviewScores(r).overall;
+      if (currentMoodFilter === 'top') return avg !== null && avg >= 4;
+      if (currentMoodFilter === 'low') return avg !== null && avg <= 2.5;
+      return true;
+    });
+
+    if (!list.length) {
+      feed.innerHTML = '<div class="empty">No hay reseñas que coincidan con este filtro. ¡Anímate a puntuar tu trayecto! 🚌</div>';
+      return;
+    }
+
+    feed.innerHTML = list.map(r => {
+      const s = getReviewScores(r);
+      const hasChofer = r.chofer_amabilidad || r.chofer_conduccion || r.chofer_comentario;
+      const hasGuagua = r.guagua_limpieza || r.guagua_accesibilidad || r.guagua_mantenimiento || r.guagua_comentario;
+      const scoreCls = s.overall >= 4 ? 'score-high' : s.overall >= 3 ? 'score-mid' : 'score-low';
+
+      return `
+        <article class="review-card">
+          <div class="review-top">
+            <div>
+              <div class="review-line-wrap">
+                <span class="line-pill">Línea ${esc(r.linea)}</span>
+                ${s.overall !== null ? `<span class="score-pill ${scoreCls}">★ ${s.overall.toFixed(1)}</span>` : ''}
+                ${r.num_guagua ? `<span class="bus-pill">Bus #${esc(r.num_guagua)}</span>` : ''}
+              </div>
+              ${r.sentido ? `<div class="sentido-line">📍 ${esc(r.sentido)}</div>` : ''}
+            </div>
+            <div class="timestamps">
+              <div class="time-ago">${timeAgo(r.created_at)}</div>
+              <div>Viaje: ${formatDate(r.fecha_hora_viaje)}</div>
+              <div>Pub: ${formatDate(r.created_at)}</div>
+            </div>
+          </div>
+
+          <div class="review-grid ${hasChofer && hasGuagua ? 'two-cols' : ''}">
+            ${hasChofer ? `
+              <div class="review-box">
+                <div class="review-box-head">🧑‍✈️ Chófer</div>
+                ${rowRating('Amabilidad', r.chofer_amabilidad, r.chofer_amabilidad_motivo)}
+                ${rowRating('Conducción', r.chofer_conduccion, r.chofer_conduccion_motivo)}
+                ${r.chofer_comentario ? `<div class="comment-text">"${esc(r.chofer_comentario)}"</div>` : ''}
+              </div>
+            ` : ''}
+
+            ${hasGuagua ? `
+              <div class="review-box">
+                <div class="review-box-head">🚌 Guagua</div>
+                ${rowRating('Limpieza', r.guagua_limpieza, r.guagua_limpieza_motivo)}
+                ${rowRating('Accesibilidad', r.guagua_accesibilidad, r.guagua_accesibilidad_motivo)}
+                ${rowRating('Mantenimiento', r.guagua_mantenimiento, r.guagua_mantenimiento_motivo)}
+                ${r.guagua_comentario ? `<div class="comment-text">"${esc(r.guagua_comentario)}"</div>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderRanking() {
+    const box = document.getElementById('rankingList');
+    const lines = buildLineStats().sort((a, b) => b.avg - a.avg || b.count - a.count);
+
+    if (!lines.length) {
+      box.innerHTML = '<div class="empty">Publica la primera reseña para estrenar el ranking de líneas de Tenerife 🏆</div>';
+      return;
+    }
+
+    box.innerHTML = lines.map((l, idx) => {
+      const posCls = idx === 0 ? 'top1' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : '';
+      const scoreCls = l.avg >= 4 ? 'score-high' : l.avg >= 3 ? 'score-mid' : 'score-low';
+      const cPct = l.choferAvg ? Math.round((l.choferAvg / 5) * 100) : 0;
+      const gPct = l.guaguaAvg ? Math.round((l.guaguaAvg / 5) * 100) : 0;
+
+      return `
+        <div class="rank-card" data-linea="${esc(l.linea)}" onclick="filterByLineFromRank(this.dataset.linea)">
+          <div class="rank-top">
+            <div class="rank-left">
+              <div class="rank-pos ${posCls}">#${idx + 1}</div>
+              <div>
+                <span class="line-pill">Línea ${esc(l.linea)}</span>
+                <span style="font-size:0.78rem;color:var(--muted);margin-left:8px;font-weight:600;">${l.count} ${l.count === 1 ? 'reseña' : 'reseñas'}</span>
+              </div>
+            </div>
+            <span class="score-pill ${scoreCls}" style="font-size:0.98rem;">★ ${l.avg.toFixed(1)}</span>
+          </div>
+
+          <div class="rank-bars">
+            <div class="bar-wrap">
+              <div class="bar-head"><span>🧑‍✈️ Chófer</span><span>${l.choferAvg ? l.choferAvg.toFixed(1) : '—'}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${cPct}%"></div></div>
+            </div>
+            <div class="bar-wrap">
+              <div class="bar-head"><span>🚌 Guagua</span><span>${l.guaguaAvg ? l.guaguaAvg.toFixed(1) : '—'}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${gPct}%"></div></div>
+            </div>
+          </div>
+
+          <div class="rank-footer">
+            <span>${l.topMotivo ? `Lo más repetido: <strong>${esc(l.topMotivo)}</strong>` : 'Toca para ver las reseñas'}</span>
+            <span style="color:var(--verde);font-weight:700;white-space:nowrap;">Ver reseñas →</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function filterByLineFromRank(linea) {
+    document.getElementById('filtroLinea').value = linea;
+    currentMoodFilter = 'all';
+    document.querySelectorAll('#moodFilters .chip').forEach((c, i) => c.classList.toggle('selected', i === 0));
+    onSearchInput();
+    if (window.innerWidth < 960) switchMobileTab('comunidad');
+    else switchDesktopSub('comunidad');
+  }
+
+  function rowRating(label, score, motivo) {
+    if (!score) return '';
+    return `
+      <div class="review-row">
+        <span>${label}${motivo ? `<span class="motivo-tag">${esc(motivo)}</span>` : ''}</span>
+        <span class="stars-inline">${'★'.repeat(score)}${'☆'.repeat(5 - score)}</span>
+      </div>
+    `;
+  }
+
+  function timeAgo(iso) {
+    if (!iso) return '';
+    const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    if (mins < 1) return 'Ahora mismo';
+    if (mins < 60) return `Hace ${mins} min`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `Hace ${hrs} h`;
+    const days = Math.floor(hrs / 24);
+    return `Hace ${days} d`;
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString('es-ES', {
+      day: '2-digit', month: '2-digit',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  function esc(str) {
+    if (!str) return '';
+    return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  init();
+</script>
+</body>
+</html>
