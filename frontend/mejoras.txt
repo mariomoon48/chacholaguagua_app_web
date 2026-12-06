@@ -1,0 +1,5 @@
+- Eleccion multiple en apartado de ¿Por que?
+
+- Contador de veces subida en la guagua
+
+- Unificar 015 y 15 para que no parezxcan guaguas dieferentes

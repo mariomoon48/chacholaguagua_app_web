@@ -52,7 +52,7 @@
     <div class="topbar-right">
       <a href="admin.html" id="adminLink" class="btn-outline hidden" title="Panel de moderación">Admin</a>
       <button type="button" class="btn-outline" id="openAuthBtn">Entrar</button>
-      <button type="button" class="user-pill hidden" id="userPillBtn" title="Ir a mi cuenta">
+      <button type="button" class="user-pill hidden" id="userPillBtn" title="Ir a mi cuenta y contador de viajes">
         <span class="user-avatar" id="userAvatar">V</span>
         <span class="user-pill-name" id="userPillName">Viajero</span>
       </button>
@@ -95,6 +95,13 @@
             <span class="split-name">Media guagua</span>
             <span class="split-val" id="avgGuagua">—</span>
           </div>
+          <div class="split-row">
+            <span class="split-name" id="sumMyRidesLabel">Tus subidas</span>
+            <span class="split-val-actions">
+              <span class="split-val" id="sumMyRidesVal">—</span>
+              <button type="button" class="quick-plus-btn hidden" id="quickRidePlusBtn" title="Sumar una subida a esta línea">+1</button>
+            </span>
+          </div>
         </div>
       </div>
     </section>
@@ -102,7 +109,7 @@
     <div class="toolbar">
       <div class="toolbar-left">
         <div class="search-wrap">
-          <input type="text" id="searchInput" placeholder="Buscar línea, sentido, bus o comentario...">
+          <input type="text" id="searchInput" placeholder="Buscar línea (15, 015...), sentido, bus o comentario...">
           <button type="button" class="search-clear" id="searchClear" aria-label="Limpiar búsqueda">✕</button>
         </div>
 
@@ -141,12 +148,12 @@
     <div id="rankingContainer"></div>
   </section>
 
-  <!-- VISTA 3: MI CUENTA -->
+  <!-- VISTA 3: MI CUENTA Y CONTADOR DE VIAJES -->
   <section id="view-account" class="view-section">
     <div class="section-head">
       <div>
         <h1>Mi cuenta</h1>
-        <p>Gestiona tu alias público y las reseñas que hayas publicado con tu sesión.</p>
+        <p>Gestiona tu alias público, tu contador personal de subidas en guagua y tus reseñas.</p>
       </div>
       <button type="button" class="btn-outline danger" id="logoutBtn">Cerrar sesión</button>
     </div>
@@ -161,12 +168,38 @@
           <button type="button" class="btn-primary" id="saveAliasBtn">Guardar alias</button>
         </div>
       </div>
-      <div style="text-align:right;">
-        <div style="font-size:0.78rem;color:var(--muted);">Tus valoraciones</div>
-        <div class="sum-big" id="accCount" style="font-size:2.1rem;">0</div>
+      <div class="account-stats">
+        <div>
+          <div style="font-size:0.76rem;color:var(--muted);">Reseñas</div>
+          <div class="sum-big" id="accCount" style="font-size:2rem;">0</div>
+        </div>
+        <div>
+          <div style="font-size:0.76rem;color:var(--muted);">Subidas</div>
+          <div class="sum-big" id="rideTotalCount" style="font-size:2rem;color:var(--green);">0</div>
+        </div>
       </div>
     </div>
 
+    <!-- CONTADOR PERSONAL DE SUBIDAS EN GUAGUA -->
+    <section class="ride-card" aria-label="Mi contador personal de guaguas">
+      <div class="ride-head">
+        <div>
+          <h2>Mi contador de subidas en guagua</h2>
+          <p id="rideFavLine">Lleva la cuenta personal de cuántas veces te subes a cada línea.</p>
+        </div>
+      </div>
+
+      <form class="ride-add-bar" id="rideAddForm">
+        <input class="f-input" type="text" id="rideLineaInput" list="lineasCatalog" placeholder="Añadir o sumar línea (ej. 015, 102, 15...)" maxlength="10" autocomplete="off">
+        <button type="submit" class="btn-primary" id="rideAddBtn">+1 subida</button>
+      </form>
+
+      <div class="ride-list" id="rideCounterList"></div>
+    </section>
+
+    <div class="section-head" style="margin-top:24px;">
+      <h2 style="font-size:1.05rem;">Tus valoraciones publicadas</h2>
+    </div>
     <div class="reviews-grid" id="myReviewsGrid"></div>
   </section>
 </main>
@@ -187,6 +220,20 @@
       <h2 id="title-auth">Tu cuenta en ChachoLaGuagua</h2>
       <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">✕</button>
     </div>
+
+    <div id="authNotice" class="auth-banner hidden"></div>
+
+    <button type="button" class="btn-google" id="googleAuthBtn">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+        <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+        <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/>
+        <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+      </svg>
+      <span>Continuar con Google</span>
+    </button>
+
+    <div class="auth-divider"><span>o con tu correo</span></div>
 
     <div class="auth-tabs">
       <button type="button" class="auth-tab active" data-auth-mode="login">Iniciar sesión</button>
@@ -233,7 +280,7 @@
         <button type="button" class="chip mono" data-pick-line="103">103</button>
         <button type="button" class="chip mono" data-pick-line="050">050</button>
       </div>
-      <input class="f-input" type="text" id="linea" list="lineasCatalog" placeholder="Busca o escribe la línea (ej. 015, 111, 910...)" maxlength="10" autocomplete="off">
+      <input class="f-input" type="text" id="linea" list="lineasCatalog" placeholder="Busca o escribe la línea (ej. 15, 015, 111, 910...)" maxlength="10" autocomplete="off">
       <datalist id="lineasCatalog"></datalist>
       <div class="route-hint" id="lineaRouteHint"></div>
 
@@ -306,11 +353,16 @@
       </div>
     </div>
 
+    <label class="check-row" for="addRideCheckbox">
+      <input type="checkbox" id="addRideCheckbox" checked>
+      <span>Sumar +1 a mi contador personal de subidas en esta línea</span>
+    </label>
+
     <button type="button" class="btn-primary" id="btnSubmit" style="width:100%;padding:11px 16px;font-size:0.93rem;">Publicar reseña</button>
   </div>
 </div>
 
-<!-- MODAL: REPORTAR RESEÑA (REAL EN SUPABASE) -->
+<!-- MODAL: REPORTAR RESEÑA -->
 <div class="modal-backdrop" id="modal-report" role="dialog" aria-modal="true" aria-labelledby="title-report">
   <div class="modal narrow">
     <div class="modal-head">
@@ -340,7 +392,7 @@
 <!-- BANNER DE COOKIES -->
 <aside id="cookieBanner" class="cookie-banner" role="region" aria-label="Aviso de cookies">
   <p class="cookie-text">
-    Usamos almacenamiento local técnico necesario (control anti-spam y sesión si decides iniciar cuenta) y, si lo aceptas, recordar el modo claro u oscuro. <strong>No usamos cookies de rastreo ni publicidad.</strong>
+    Usamos almacenamiento local técnico necesario (control anti-spam y sesión si inicias cuenta) y, si lo aceptas, recordar el modo claro u oscuro. <strong>No usamos cookies de rastreo ni publicidad.</strong>
   </p>
   <div class="cookie-actions">
     <button type="button" class="btn-outline" id="bannerConfigCookies">Configurar</button>
@@ -361,7 +413,7 @@
       <div class="cookie-opt">
         <div>
           <h3>Almacenamiento técnico necesario</h3>
-          <p>Guarda tu decisión en este panel, el límite anti-spam y tu token de sesión únicamente si eliges iniciar cuenta.</p>
+          <p>Guarda tu decisión en este panel, el límite anti-spam y tu token de sesión cuando inicias cuenta.</p>
         </div>
         <span class="status-pill on">Siempre activo</span>
       </div>
@@ -399,8 +451,8 @@
     </div>
     <div class="modal-body">
       <p><strong>Proyecto independiente:</strong> ChachoLaGuagua es una iniciativa ciudadana sin ánimo de lucro creada por viajeros de Tenerife. No es un servicio oficial ni guarda relación con ninguna empresa de transporte.</p>
-      <p><strong>Tratamiento de cuentas:</strong> Crear cuenta es opcional. Si te registras, tu correo se utiliza exclusivamente para autenticarte y permitirte gestionar o eliminar tus reseñas; nunca se muestra públicamente ni se cede a terceros.</p>
-      <p><strong>Retirada de contenidos:</strong> Cualquier persona puede reportar una reseña. Las publicaciones con 3 reportes se ocultan de forma automática hasta su revisión.</p>
+      <p><strong>Tratamiento de cuentas:</strong> Consultar reseñas es libre, pero publicar valoraciones, usar el contador personal o reportar contenido requiere crear una cuenta gratuita (con Google o correo) para evitar spam y abusos. Tu correo se usa solo para autenticarte y nunca se muestra públicamente ni se cede a terceros.</p>
+      <p><strong>Retirada de contenidos:</strong> Las publicaciones que acumulen 3 reportes de distintos usuarios se ocultan automáticamente hasta revisión.</p>
     </div>
   </div>
 </div>

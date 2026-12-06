@@ -8,11 +8,12 @@
   const SUPABASE_KEY = 'sb_publishable_kKvjzi6xPfyLPZYvzfvbKQ_NdfbdMeS';
 
   const PAGE_SIZE = 18;
-  const COOLDOWN_MS = 25000;
+  const COOLDOWN_MS = 30000;
   const KEY_CONSENT = 'chacholaguagua_cookie_consent';
   const KEY_THEME = 'chacholaguagua_theme';
   const KEY_LAST_POST = 'chacholaguagua_last_post';
   const KEY_REPORTED = 'chacholaguagua_reported_ids';
+  const KEY_PENDING = 'chacholaguagua_pending_action';
   const DEFAULT_LINES = ['015', '102', '110', '014', '103', '050'];
   // =========================================================================
 
@@ -100,11 +101,14 @@
   let lineMap = {};
   let rankingData = [];
   let loadedReviews = [];
+  let userRides = [];
   let currentOffset = 0;
   let hasMore = false;
   let currentUser = null;
   let currentProfile = null;
   let authMode = 'login';
+  let pendingAction = null;
+  let appReady = false;
   let activeView = 'reviews';
   let activeLineFilter = '';
   let activeMoodFilter = 'all';
@@ -120,6 +124,23 @@
   function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
   function safeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
   function safeRemove(k) { try { localStorage.removeItem(k); } catch {} }
+
+  function savePendingAction(action) {
+    pendingAction = action;
+    try {
+      if (action) sessionStorage.setItem(KEY_PENDING, JSON.stringify(action));
+      else sessionStorage.removeItem(KEY_PENDING);
+    } catch {}
+  }
+
+  function readPendingAction() {
+    if (pendingAction) return pendingAction;
+    try {
+      const raw = sessionStorage.getItem(KEY_PENDING);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return null;
+  }
 
   function getConsent() {
     const raw = safeGet(KEY_CONSENT);
@@ -177,6 +198,25 @@
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     applyTheme(next);
     if (hasPrefConsent()) safeSet(KEY_THEME, next);
+  }
+
+  // =========================================================================
+  // NORMALIZACIÓN UNIFICADA DE LÍNEAS (15 -> 015, 0015 -> 015, L14 -> 014)
+  // =========================================================================
+  function normalizeLinea(raw) {
+    const cleaned = String(raw || '')
+      .trim()
+      .toUpperCase()
+      .replace(/^L(?:[IÍ]NEA)?\s*/i, '')
+      .replace(/[^A-Z0-9]/g, '');
+    if (!cleaned) return '';
+
+    const match = cleaned.match(/^0*([0-9]+)([A-Z]*)$/);
+    if (match) {
+      const num = match[1].length < 3 ? match[1].padStart(3, '0') : match[1];
+      return (num + (match[2] || '')).slice(0, 8);
+    }
+    return cleaned.slice(0, 8);
   }
 
   // =========================================================================
@@ -248,7 +288,7 @@
       if (res.ok) {
         lineCatalog = await res.json();
         lineMap = {};
-        lineCatalog.forEach(item => { lineMap[item.codigo] = item; });
+        lineCatalog.forEach(item => { lineMap[normalizeLinea(item.codigo)] = item; });
         $('lineasCatalog').innerHTML = lineCatalog.map(item =>
           `<option value="${esc(item.codigo)}">${esc(item.codigo)} · ${esc(item.ruta)}</option>`
         ).join('');
@@ -261,7 +301,7 @@
   }
 
   // =========================================================================
-  // AUTENTICACIÓN Y CUENTAS DE USUARIO (SUPABASE AUTH)
+  // AUTENTICACIÓN (GOOGLE OAUTH + CORREO/CONTRASEÑA)
   // =========================================================================
   async function initAuth() {
     if (!db) return;
@@ -287,18 +327,39 @@
       if (data) {
         currentProfile = data;
       } else {
-        const fallbackAlias = currentUser.user_metadata?.alias || currentUser.email.split('@')[0].slice(0, 20);
+        const meta = currentUser.user_metadata || {};
+        const fromGoogle = (meta.given_name || (meta.full_name || meta.name || '').split(' ')[0] || '').trim();
+        const fallbackAlias = (meta.alias || fromGoogle || (currentUser.email || '').split('@')[0] || 'Viajero').slice(0, 24);
         currentProfile = { id: currentUser.id, alias: fallbackAlias, rol: 'usuario' };
       }
+      await loadUserRides();
+    } else {
+      userRides = [];
+      renderRidesUI();
     }
 
     updateAuthUI();
+
+    if (currentUser && appReady) {
+      consumePendingAction();
+    }
+
     if (activeView === 'account') {
       if (currentUser) loadMyReviews();
       else setView('reviews');
     } else if (loadedReviews.length) {
       renderReviewsGrid();
     }
+  }
+
+  function consumePendingAction() {
+    const action = readPendingAction();
+    if (!currentUser || !action) return;
+    savePendingAction(null);
+    $('modal-auth').classList.remove('open');
+    if (action.type === 'write') openWriteModal();
+    else if (action.type === 'report' && action.id) openReportModal(action.id);
+    else if (action.type === 'ride' && action.linea) changeRideCount(action.linea, 1);
   }
 
   function updateAuthUI() {
@@ -316,19 +377,27 @@
       $('accAliasInput').value = alias;
     }
     updateWriteAuthBanner();
+    updateSummaryRidesIndicator();
   }
 
   function updateWriteAuthBanner() {
     const box = $('writeAuthBanner');
     if (currentUser) {
       const alias = currentProfile?.alias || 'Viajero';
-      box.innerHTML = `<span>Publicando como <strong>@${esc(alias)}</strong> (podrás borrar tu reseña cuando quieras).</span>`;
+      box.innerHTML = `<span>Publicando como <strong>@${esc(alias)}</strong>. Puedes editar tu alias o borrar reseñas desde <em>Mi cuenta</em>.</span>`;
     } else {
-      box.innerHTML = `
-        <span>Publicando como <strong>invitado</strong>.</span>
-        <button type="button" class="rc-link" data-open-modal="auth" style="color:var(--green);padding:0;">Iniciar sesión</button>
-      `;
+      box.innerHTML = '<span>Debes iniciar sesión para publicar una valoración.</span>';
     }
+  }
+
+  function openAuthModal(notice = '') {
+    const noticeEl = $('authNotice');
+    if (noticeEl) {
+      noticeEl.textContent = notice;
+      noticeEl.classList.toggle('hidden', !notice);
+    }
+    setAuthMode('login');
+    openModal('auth');
   }
 
   function setAuthMode(mode) {
@@ -338,6 +407,27 @@
     $('authSubmitBtn').textContent = mode === 'signup' ? 'Crear cuenta' : 'Iniciar sesión';
     $('forgotPassBtn').classList.toggle('hidden', mode === 'signup');
     $('authPassword').setAttribute('autocomplete', mode === 'signup' ? 'new-password' : 'current-password');
+  }
+
+  async function handleGoogleLogin() {
+    if (!db) return showToast('Sin conexión con el servidor.', 'error');
+    if (!window.location.protocol.startsWith('http')) {
+      return showToast('El acceso con Google funciona cuando la web está publicada en Netlify o localhost.', 'error');
+    }
+
+    const btn = $('googleAuthBtn');
+    btn.disabled = true;
+
+    const redirectTo = window.location.origin + window.location.pathname;
+    const { error } = await db.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo }
+    });
+
+    if (error) {
+      btn.disabled = false;
+      showToast('Error al conectar con Google: ' + error.message, 'error');
+    }
   }
 
   async function handleAuthSubmit(e) {
@@ -368,18 +458,19 @@
         if (error) return showToast(error.message, 'error');
 
         $('authForm').reset();
-        closeAllModals();
+        $('modal-auth').classList.remove('open');
         if (data.session) {
           showToast(`¡Bienvenido, @${alias}!`, 'ok');
         } else {
-          showToast('Cuenta creada. Revisa tu correo para confirmarla antes de entrar.', 'ok');
+          savePendingAction(null);
+          showToast('Cuenta creada. Confirma el enlace en tu correo electrónico para entrar.', 'ok');
         }
       } else {
         const { error } = await db.auth.signInWithPassword({ email, password });
         if (error) return showToast('Correo o contraseña incorrectos.', 'error');
 
         $('authForm').reset();
-        closeAllModals();
+        $('modal-auth').classList.remove('open');
         showToast('Sesión iniciada.', 'ok');
       }
     } catch {
@@ -421,9 +512,115 @@
   }
 
   async function handleLogout() {
+    savePendingAction(null);
     await db.auth.signOut();
     showToast('Sesión cerrada.', 'ok');
     setView('reviews');
+  }
+
+  // =========================================================================
+  // CONTADOR PROPIO DE SUBIDAS EN GUAGUA (SUPABASE)
+  // =========================================================================
+  async function loadUserRides() {
+    if (!db || !currentUser) {
+      userRides = [];
+      renderRidesUI();
+      return;
+    }
+
+    const { data, error } = await db
+      .from('contadores_viajes')
+      .select('linea, veces, updated_at')
+      .eq('user_id', currentUser.id)
+      .order('veces', { ascending: false })
+      .order('linea', { ascending: true });
+
+    if (!error && data) {
+      userRides = data;
+      renderRidesUI();
+    }
+  }
+
+  async function changeRideCount(lineaRaw, delta, { silent = false } = {}) {
+    const linea = normalizeLinea(lineaRaw);
+    if (!linea) return showToast('Indica un número de línea válido.', 'error');
+
+    if (!currentUser) {
+      savePendingAction({ type: 'ride', linea });
+      openAuthModal(`Inicia sesión para llevar tu contador personal de la línea ${linea}.`);
+      return;
+    }
+
+    const { data, error } = await db.rpc('sumar_viaje', { p_linea: linea, p_delta: delta });
+    if (error) {
+      if (!silent) showToast('No se pudo actualizar el contador: ' + error.message, 'error');
+      return;
+    }
+
+    await loadUserRides();
+    if (!silent) {
+      showToast(
+        delta > 0
+          ? `+1 subida en la línea ${linea} (total: ${data}).`
+          : (data > 0 ? `Línea ${linea} actualizada (${data}).` : `Línea ${linea} quitada del contador.`),
+        'ok'
+      );
+    }
+  }
+
+  function renderRidesUI() {
+    const total = userRides.reduce((acc, r) => acc + (r.veces || 0), 0);
+    $('rideTotalCount').textContent = total;
+
+    if (userRides.length) {
+      const top = userRides[0];
+      $('rideFavLine').textContent =
+        `Has registrado ${total} ${total === 1 ? 'subida' : 'subidas'} en ${userRides.length} ${userRides.length === 1 ? 'línea' : 'líneas'}. Tu más usada: Línea ${top.linea} (${top.veces}).`;
+    } else {
+      $('rideFavLine').textContent = 'Lleva la cuenta personal de cuántas veces te subes a cada línea.';
+    }
+
+    const listEl = $('rideCounterList');
+    if (!userRides.length) {
+      listEl.innerHTML = '<div class="empty">Todavía no has sumado ninguna subida. Añade una línea arriba o publica una reseña.</div>';
+    } else {
+      listEl.innerHTML = userRides.map(item => {
+        const route = getLineRoute(item.linea) || 'Línea de Tenerife';
+        return `
+          <div class="ride-row">
+            <div class="ride-info">
+              <span class="line-plate">${esc(item.linea)}</span>
+              <span class="ride-route" title="${esc(route)}">${esc(route)}</span>
+            </div>
+            <div class="ride-steppers">
+              <button type="button" class="ride-step-btn" data-ride-delta="-1" data-ride-linea="${esc(item.linea)}" aria-label="Restar una subida en línea ${esc(item.linea)}">−</button>
+              <span class="ride-count">${item.veces}</span>
+              <button type="button" class="ride-step-btn plus" data-ride-delta="1" data-ride-linea="${esc(item.linea)}" aria-label="Sumar una subida en línea ${esc(item.linea)}">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    updateSummaryRidesIndicator();
+  }
+
+  function updateSummaryRidesIndicator() {
+    const labelEl = $('sumMyRidesLabel');
+    const valEl = $('sumMyRidesVal');
+    const btnEl = $('quickRidePlusBtn');
+
+    if (activeLineFilter) {
+      labelEl.textContent = `Tus subidas (${activeLineFilter})`;
+      const found = userRides.find(r => r.linea === activeLineFilter);
+      valEl.textContent = currentUser ? String(found ? found.veces : 0) : '—';
+      btnEl.classList.remove('hidden');
+    } else {
+      labelEl.textContent = 'Tus subidas';
+      const total = userRides.reduce((acc, r) => acc + (r.veces || 0), 0);
+      valEl.textContent = currentUser ? String(total) : '—';
+      btnEl.classList.add('hidden');
+    }
   }
 
   // =========================================================================
@@ -448,6 +645,8 @@
     }
 
     await refreshAll();
+    appReady = true;
+    consumePendingAction();
   }
 
   function registerSW() {
@@ -458,7 +657,7 @@
 
   function mountCategories() {
     Object.keys(CATEGORIES).forEach(key => {
-      formState[key] = { score: 0, motivo: '' };
+      formState[key] = { score: 0, motivos: [] };
       $('mount-' + key).innerHTML = `
         <div class="rating-block">
           <div class="rating-top">
@@ -476,7 +675,7 @@
             </div>
           </div>
           <div class="reasons-box" id="reasons-${key}">
-            <div class="reasons-title">¿Por qué le pones esa nota?</div>
+            <div class="reasons-title">¿Por qué le pones esa nota? (puedes elegir varios)</div>
             <div class="chips" id="chips-${key}"></div>
           </div>
         </div>
@@ -488,7 +687,8 @@
     $('themeBtn').addEventListener('click', toggleTheme);
     $('openWriteBtn').addEventListener('click', openWriteModal);
     $('openWriteBtnRank').addEventListener('click', openWriteModal);
-    $('openAuthBtn').addEventListener('click', () => { setAuthMode('login'); openModal('auth'); });
+    $('openAuthBtn').addEventListener('click', () => { savePendingAction(null); openAuthModal(); });
+    $('googleAuthBtn').addEventListener('click', handleGoogleLogin);
     $('userPillBtn').addEventListener('click', () => setView('account'));
     $('logoutBtn').addEventListener('click', handleLogout);
     $('saveAliasBtn').addEventListener('click', saveAlias);
@@ -498,6 +698,19 @@
     $('loadMoreBtn').addEventListener('click', () => fetchReviewsPage(false));
     $('btnSubmit').addEventListener('click', enviarResena);
     $('submitReportBtn').addEventListener('click', submitReport);
+
+    // Contador personal de subidas
+    $('quickRidePlusBtn').addEventListener('click', () => {
+      if (activeLineFilter) changeRideCount(activeLineFilter, 1);
+    });
+    $('rideAddForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const raw = $('rideLineaInput').value;
+      const norm = normalizeLinea(raw);
+      if (!norm) return showToast('Escribe una línea de guagua (ej. 015).', 'error');
+      await changeRideCount(norm, 1);
+      $('rideLineaInput').value = '';
+    });
 
     // Cookies
     $('bannerAcceptCookies').addEventListener('click', () => saveConsent(true));
@@ -556,6 +769,7 @@
       if (stripLine) {
         activeLineFilter = stripLine.dataset.stripLine;
         renderLineStrip();
+        updateSummaryRidesIndicator();
         if (activeView !== 'reviews') setView('reviews');
         loadSummaryStats();
         fetchReviewsPage(true);
@@ -596,6 +810,9 @@
       const reasonBtn = t.closest('[data-reason-cat]');
       if (reasonBtn) return selectReason(reasonBtn.dataset.reasonCat, reasonBtn);
 
+      const rideBtn = t.closest('[data-ride-delta]');
+      if (rideBtn) return changeRideCount(rideBtn.dataset.rideLinea, Number(rideBtn.dataset.rideDelta));
+
       const shareBtn = t.closest('[data-share-type]');
       if (shareBtn) return handleShare(shareBtn.dataset.shareType, shareBtn.dataset.reviewId);
 
@@ -609,6 +826,7 @@
       if (rankRow) {
         activeLineFilter = rankRow.dataset.rankLinea;
         renderLineStrip();
+        updateSummaryRidesIndicator();
         setView('reviews');
         loadSummaryStats();
         fetchReviewsPage(true);
@@ -617,27 +835,34 @@
 
       const openMod = t.closest('[data-open-modal]');
       if (openMod) {
-        if (openMod.dataset.openModal === 'auth') setAuthMode('login');
+        if (openMod.dataset.openModal === 'auth') {
+          savePendingAction(null);
+          return openAuthModal();
+        }
         return openModal(openMod.dataset.openModal);
       }
 
       if (t.closest('[data-close-modal]') || t.classList.contains('modal-backdrop')) {
+        savePendingAction(null);
         closeAllModals();
       }
     });
 
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') closeAllModals();
+      if (e.key === 'Escape') {
+        savePendingAction(null);
+        closeAllModals();
+      }
     });
   }
 
   // =========================================================================
-  // VISTAS Y FORMULARIO
+  // VISTAS Y FORMULARIO (CON ELECCIÓN MÚLTIPLE DE MOTIVOS)
   // =========================================================================
   function setView(view) {
     if (view === 'account' && !currentUser) {
-      setAuthMode('login');
-      openModal('auth');
+      savePendingAction(null);
+      openAuthModal('Inicia sesión para ver tu cuenta, tu contador de viajes y tus reseñas.');
       return;
     }
     activeView = view;
@@ -647,10 +872,18 @@
     document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
 
     if (view === 'ranking') renderRanking();
-    if (view === 'account') loadMyReviews();
+    if (view === 'account') {
+      loadUserRides();
+      loadMyReviews();
+    }
   }
 
   function openWriteModal() {
+    if (!currentUser) {
+      savePendingAction({ type: 'write' });
+      openAuthModal('Inicia sesión con Google o con tu correo para publicar una reseña.');
+      return;
+    }
     updateWriteAuthBanner();
     if (activeLineFilter && !$('linea').value) {
       $('linea').value = activeLineFilter;
@@ -671,22 +904,29 @@
     document.querySelectorAll('#timeChips .chip').forEach(c => c.classList.remove('selected'));
   }
 
-  function normalizeLinea(raw) {
-    return String(raw || '').trim().toUpperCase().replace(/^L[IÍ]NEA\s*/i, '').replace(/[^A-Z0-9]/g, '').slice(0, 8);
-  }
-
   function syncLineChips() {
-    const cur = normalizeLinea($('linea').value);
+    const raw = $('linea').value.trim();
+    const cur = normalizeLinea(raw);
     document.querySelectorAll('#quickLines .chip').forEach(c => {
       c.classList.toggle('selected', c.dataset.pickLine === cur);
     });
+
     const route = getLineRoute(cur);
-    $('lineaRouteHint').textContent = route ? `Recorrido: ${route}` : '';
+    const unifiedNote = (raw && cur && raw.toUpperCase() !== cur) ? `Unificada como ${cur}` : '';
+    if (route && unifiedNote) {
+      $('lineaRouteHint').textContent = `${unifiedNote} · ${route}`;
+    } else if (route) {
+      $('lineaRouteHint').textContent = `Recorrido: ${route}`;
+    } else if (unifiedNote) {
+      $('lineaRouteHint').textContent = unifiedNote;
+    } else {
+      $('lineaRouteHint').textContent = '';
+    }
   }
 
   function setScore(key, score) {
     formState[key].score = score;
-    formState[key].motivo = '';
+    formState[key].motivos = [];
 
     document.querySelectorAll(`#stars-${key} .star-btn`).forEach((btn, idx) => {
       btn.classList.remove('preview');
@@ -708,7 +948,7 @@
   }
 
   function clearScore(key) {
-    formState[key] = { score: 0, motivo: '' };
+    formState[key] = { score: 0, motivos: [] };
     document.querySelectorAll(`#stars-${key} .star-btn`).forEach(b => b.classList.remove('active', 'preview'));
     $(`reasons-${key}`).classList.remove('visible');
     $(`mood-${key}`).textContent = '';
@@ -717,13 +957,15 @@
   }
 
   function selectReason(key, btn) {
-    const already = btn.classList.contains('selected');
-    document.querySelectorAll(`#chips-${key} .chip`).forEach(c => c.classList.remove('selected'));
-    if (!already) {
+    const val = btn.textContent;
+    const list = formState[key].motivos;
+    const idx = list.indexOf(val);
+    if (idx === -1) {
+      list.push(val);
       btn.classList.add('selected');
-      formState[key].motivo = btn.textContent;
     } else {
-      formState[key].motivo = '';
+      list.splice(idx, 1);
+      btn.classList.remove('selected');
     }
   }
 
@@ -744,6 +986,7 @@
     $('guaguaComentario').value = '';
     $('count-chofer').textContent = '0/280';
     $('count-guagua').textContent = '0/280';
+    $('addRideCheckbox').checked = true;
     syncLineChips();
     const nowBtn = document.querySelector('#timeChips .chip[data-offset="0"]');
     setTripTimeOffset(0, nowBtn);
@@ -757,7 +1000,8 @@
     await Promise.all([
       loadRankingFromServer(),
       loadSummaryStats(),
-      fetchReviewsPage(true)
+      fetchReviewsPage(true),
+      currentUser ? loadUserRides() : Promise.resolve()
     ]);
     if (manual) showToast('Datos actualizados.', 'ok');
   }
@@ -820,6 +1064,8 @@
         </div>
       `;
     }).join('');
+
+    updateSummaryRidesIndicator();
   }
 
   async function fetchReviewsPage(reset = false) {
@@ -892,6 +1138,12 @@
   async function enviarResena() {
     if (!db) return showToast('Sin conexión con el servidor.', 'error');
 
+    if (!currentUser) {
+      savePendingAction({ type: 'write' });
+      openAuthModal('Debes iniciar sesión para publicar una reseña.');
+      return;
+    }
+
     const lastPost = Number(safeGet(KEY_LAST_POST) || 0);
     const remaining = Math.ceil((COOLDOWN_MS - (Date.now() - lastPost)) / 1000);
     if (remaining > 0) return showToast(`Espera ${remaining} s antes de publicar otra reseña.`, 'error');
@@ -903,6 +1155,7 @@
     const choferComentario = $('choferComentario').value.trim();
     const guaguaComentario = $('guaguaComentario').value.trim();
     const fechaViajeVal = $('fechaViaje').value;
+    const shouldAddRide = $('addRideCheckbox').checked;
     const totalScores = Object.values(formState).filter(s => s.score > 0).length;
 
     if (!linea) return showToast('Indica la línea de guagua.', 'error');
@@ -926,37 +1179,48 @@
     btn.disabled = true;
     btn.textContent = 'Publicando...';
 
+    const joinMotivos = key => formState[key].motivos.length ? formState[key].motivos.join(' · ') : null;
+
     const payload = {
       linea,
       sentido: sentido || null,
       num_guagua: numGuagua || null,
       fecha_hora_viaje: fechaDate.toISOString(),
-      user_id: currentUser ? currentUser.id : null,
-      autor_alias: currentUser ? (currentProfile?.alias || 'Viajero') : null,
+      user_id: currentUser.id,
+      autor_alias: currentProfile?.alias || 'Viajero',
       visible: true,
       reportes_count: 0,
       chofer_amabilidad: formState.chofer_amabilidad.score || null,
-      chofer_amabilidad_motivo: formState.chofer_amabilidad.motivo || null,
+      chofer_amabilidad_motivo: joinMotivos('chofer_amabilidad'),
       chofer_conduccion: formState.chofer_conduccion.score || null,
-      chofer_conduccion_motivo: formState.chofer_conduccion.motivo || null,
+      chofer_conduccion_motivo: joinMotivos('chofer_conduccion'),
       chofer_comentario: choferComentario || null,
       guagua_limpieza: formState.guagua_limpieza.score || null,
-      guagua_limpieza_motivo: formState.guagua_limpieza.motivo || null,
+      guagua_limpieza_motivo: joinMotivos('guagua_limpieza'),
       guagua_accesibilidad: formState.guagua_accesibilidad.score || null,
-      guagua_accesibilidad_motivo: formState.guagua_accesibilidad.motivo || null,
+      guagua_accesibilidad_motivo: joinMotivos('guagua_accesibilidad'),
       guagua_mantenimiento: formState.guagua_mantenimiento.score || null,
-      guagua_mantenimiento_motivo: formState.guagua_mantenimiento.motivo || null,
+      guagua_mantenimiento_motivo: joinMotivos('guagua_mantenimiento'),
       guagua_comentario: guaguaComentario || null
     };
 
     try {
       const { error } = await db.from('resenas').insert([payload]);
-      if (error) return showToast('Error al guardar: ' + error.message, 'error');
+      if (error) {
+        const msg = error.message && error.message.includes('Espera 30 segundos')
+          ? 'Espera 30 segundos antes de publicar otra reseña.'
+          : 'Error al guardar: ' + error.message;
+        return showToast(msg, 'error');
+      }
+
+      if (shouldAddRide) {
+        await db.rpc('sumar_viaje', { p_linea: linea, p_delta: 1 });
+      }
 
       safeSet(KEY_LAST_POST, String(Date.now()));
       resetForm();
       closeAllModals();
-      showToast('Reseña publicada correctamente.', 'ok');
+      showToast(shouldAddRide ? `Reseña publicada y +1 subida en línea ${linea}.` : 'Reseña publicada correctamente.', 'ok');
       await refreshAll();
       if (activeView === 'account') loadMyReviews();
     } catch {
@@ -984,6 +1248,11 @@
   }
 
   function openReportModal(reviewId) {
+    if (!currentUser) {
+      savePendingAction({ type: 'report', id: reviewId });
+      openAuthModal('Inicia sesión para reportar contenido inapropiado.');
+      return;
+    }
     const r = loadedReviews.find(item => String(item.id) === String(reviewId));
     if (!r) return;
     if (getReportedIds().includes(String(r.id))) {
@@ -996,6 +1265,11 @@
 
   async function submitReport() {
     if (!db || !activeReportId) return;
+    if (!currentUser) {
+      savePendingAction({ type: 'report', id: activeReportId });
+      return openAuthModal('Debes iniciar sesión para reportar una reseña.');
+    }
+
     const motivo = $('reportReasonSelect').value;
     const btn = $('submitReportBtn');
     btn.disabled = true;
@@ -1004,13 +1278,19 @@
     const { error } = await db.from('reportes').insert([{
       resena_id: activeReportId,
       motivo,
-      user_id: currentUser ? currentUser.id : null
+      user_id: currentUser.id
     }]);
 
     btn.disabled = false;
     btn.textContent = 'Enviar reporte';
 
-    if (error) return showToast('Error al reportar: ' + error.message, 'error');
+    if (error) {
+      if (error.code === '23505') {
+        closeAllModals();
+        return showToast('Ya habías reportado esta reseña anteriormente.', 'error');
+      }
+      return showToast('Error al reportar: ' + error.message, 'error');
+    }
 
     const prev = getReportedIds();
     prev.push(String(activeReportId));
@@ -1040,11 +1320,12 @@
     const counts = {};
     let total = 0;
     rankingData.forEach(item => {
-      counts[item.linea] = item.total_resenas;
+      const k = normalizeLinea(item.linea);
+      counts[k] = (counts[k] || 0) + item.total_resenas;
       total += item.total_resenas;
     });
 
-    const lines = [...new Set([...DEFAULT_LINES, ...rankingData.map(i => i.linea)])];
+    const lines = [...new Set([...DEFAULT_LINES, ...Object.keys(counts)])];
     const allBtn = `
       <button type="button" class="line-btn ${activeLineFilter === '' ? 'active' : ''}" data-strip-line="">
         Todas <span class="l-cnt">${total}</span>
@@ -1059,10 +1340,15 @@
   }
 
   function renderReviewsGrid() {
-    const q = $('searchInput').value.trim().toLowerCase();
+    const rawQ = $('searchInput').value.trim();
+    const q = rawQ.toLowerCase();
+    const normQ = normalizeLinea(rawQ).toLowerCase();
+
     let list = loadedReviews.filter(r => {
       if (q) {
-        const hit = String(r.linea || '').toLowerCase().includes(q) ||
+        const lNorm = normalizeLinea(r.linea).toLowerCase();
+        const hit = lNorm.includes(q) ||
+          (normQ && lNorm === normQ) ||
           getLineRoute(r.linea).toLowerCase().includes(q) ||
           (r.sentido && r.sentido.toLowerCase().includes(q)) ||
           (r.num_guagua && r.num_guagua.toLowerCase().includes(q)) ||
@@ -1092,12 +1378,15 @@
 
   function renderReviewCard(r, isAccountView) {
     const s = getReviewScores(r);
+    const linea = normalizeLinea(r.linea) || r.linea;
     const rounded = s.overall !== null ? Math.min(5, Math.max(1, Math.round(s.overall))) : 0;
-    const headline = r.chofer_amabilidad_motivo || r.chofer_conduccion_motivo ||
-      r.guagua_limpieza_motivo || r.guagua_mantenimiento_motivo ||
-      r.guagua_accesibilidad_motivo || 'Valoración de trayecto';
 
-    const routeName = getLineRoute(r.linea);
+    const firstRaw = r.chofer_amabilidad_motivo || r.chofer_conduccion_motivo ||
+      r.guagua_limpieza_motivo || r.guagua_mantenimiento_motivo ||
+      r.guagua_accesibilidad_motivo || '';
+    const headline = firstRaw ? firstRaw.split(' · ')[0] : 'Valoración de trayecto';
+
+    const routeName = getLineRoute(linea);
     const submeta = [
       r.sentido || routeName || null,
       r.num_guagua ? `Bus #${r.num_guagua}` : null
@@ -1112,7 +1401,7 @@
       <article class="review-card">
         <div class="rc-top">
           <div class="rc-route">
-            <span class="line-plate">${esc(r.linea)}</span>
+            <span class="line-plate">${esc(linea)}</span>
             <div>
               <div class="rc-headline">${esc(headline)}</div>
               <div class="rc-submeta">${esc(submeta)}</div>
@@ -1175,9 +1464,16 @@
 
   function detailRow(label, score, motivo) {
     if (!score) return '';
+    const reasons = motivo ? String(motivo).split(' · ').filter(Boolean) : [];
+    const tagsHtml = reasons.length
+      ? `<div class="rc-reason-tags">${reasons.map(m => `<span class="rc-reason-tag">${esc(m)}</span>`).join('')}</div>`
+      : '';
     return `
       <div class="rc-item">
-        <span>${label}${motivo ? `<span class="rc-item-reason">${esc(motivo)}</span>` : ''}</span>
+        <div style="min-width:0;">
+          <span>${label}</span>
+          ${tagsHtml}
+        </div>
         <span class="rc-item-val">${score}/5 ★</span>
       </div>
     `;
@@ -1201,15 +1497,16 @@
           <span style="text-align:right;">Detalle</span>
         </div>
         ${rankingData.map((l, idx) => {
+          const code = normalizeLinea(l.linea) || l.linea;
           const cPct = l.media_chofer ? Math.round((Number(l.media_chofer) / 5) * 100) : 0;
           const gPct = l.media_guagua ? Math.round((Number(l.media_guagua) / 5) * 100) : 0;
-          const route = getLineRoute(l.linea);
+          const route = getLineRoute(code);
           return `
-            <div class="rank-row" data-rank-linea="${esc(l.linea)}">
+            <div class="rank-row" data-rank-linea="${esc(code)}">
               <span class="rank-pos ${idx === 0 ? 'top1' : ''}">#${idx + 1}</span>
               <div>
                 <div style="display:flex;align-items:center;gap:8px;">
-                  <span class="line-plate">${esc(l.linea)}</span>
+                  <span class="line-plate">${esc(code)}</span>
                   <span class="mono" style="font-size:0.73rem;color:var(--muted);">${l.total_resenas} ${l.total_resenas === 1 ? 'reseña' : 'reseñas'}</span>
                 </div>
                 ${route ? `<div class="rank-route-name">${esc(route)}</div>` : ''}
@@ -1236,9 +1533,10 @@
   // =========================================================================
   function buildShareText(r) {
     const s = getReviewScores(r);
-    const parts = [`ChachoLaGuagua · Línea ${r.linea}`];
+    const linea = normalizeLinea(r.linea) || r.linea;
+    const parts = [`ChachoLaGuagua · Línea ${linea}`];
     if (s.overall !== null) parts[0] += ` (${fmtES(s.overall)}/5 ★)`;
-    const route = r.sentido || getLineRoute(r.linea);
+    const route = r.sentido || getLineRoute(linea);
     if (route) parts.push(`Trayecto: ${route}`);
     if (s.chofer !== null) parts.push(`Chófer: ${fmtES(s.chofer)} ★`);
     if (s.guagua !== null) parts.push(`Guagua: ${fmtES(s.guagua)} ★`);
@@ -1253,6 +1551,7 @@
     const r = loadedReviews.find(item => String(item.id) === String(reviewId));
     if (!r) return;
     const text = buildShareText(r);
+    const linea = normalizeLinea(r.linea) || r.linea;
 
     if (type === 'whatsapp') {
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
@@ -1265,11 +1564,11 @@
     if (type === 'instagram') {
       try {
         const blob = await createStoryImage(r);
-        const fileName = `chacholaguagua-linea-${r.linea}.png`;
+        const fileName = `chacholaguagua-linea-${linea}.png`;
         const file = new File([blob], fileName, { type: 'image/png' });
 
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: `ChachoLaGuagua · Línea ${r.linea}` });
+          await navigator.share({ files: [file], title: `ChachoLaGuagua · Línea ${linea}` });
           return;
         }
         const link = document.createElement('a');
@@ -1331,6 +1630,7 @@
       canvas.height = 1920;
       const ctx = canvas.getContext('2d');
       const s = getReviewScores(r);
+      const linea = normalizeLinea(r.linea) || r.linea;
 
       ctx.fillStyle = '#F6F5F0';
       ctx.fillRect(0, 0, 1080, 1920);
@@ -1356,7 +1656,7 @@
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '700 50px "IBM Plex Mono", monospace';
-      ctx.fillText(`L·${r.linea}`, 176, 409);
+      ctx.fillText(`L·${linea}`, 176, 409);
 
       const big = s.overall !== null ? fmtES(s.overall) : '—';
       ctx.fillStyle = '#171A17';
@@ -1374,7 +1674,7 @@
       ].filter(Boolean).join('  ·  ');
       ctx.fillText(meta, 140, 502);
 
-      const routeTxt = r.sentido || getLineRoute(r.linea);
+      const routeTxt = r.sentido || getLineRoute(linea);
       if (routeTxt) {
         ctx.fillStyle = '#171A17';
         ctx.font = '600 30px "IBM Plex Sans", sans-serif';
@@ -1391,32 +1691,32 @@
         ctx.fillStyle = '#008F39';
         ctx.font = '700 28px "IBM Plex Mono", monospace';
         ctx.fillText(title.toUpperCase(), 140, y);
-        y += 50;
+        y += 48;
 
         active.forEach(item => {
           ctx.fillStyle = '#171A17';
-          ctx.font = '600 34px "IBM Plex Sans", sans-serif';
+          ctx.font = '600 32px "IBM Plex Sans", sans-serif';
           ctx.fillText(item.label, 140, y);
           ctx.fillStyle = '#D98A00';
-          ctx.font = '700 34px "IBM Plex Mono", monospace';
+          ctx.font = '700 32px "IBM Plex Mono", monospace';
           ctx.fillText(`${item.score}/5 ★`, 790, y);
-          y += 40;
+          y += 38;
           if (item.motivo) {
             ctx.fillStyle = '#5E635E';
-            ctx.font = '500 27px "IBM Plex Sans", sans-serif';
-            ctx.fillText(item.motivo, 140, y);
-            y += 44;
+            ctx.font = '500 25px "IBM Plex Sans", sans-serif';
+            y = wrapCanvasText(ctx, item.motivo, 140, y, 790, 32, 2);
+            y += 10;
           } else {
-            y += 12;
+            y += 10;
           }
         });
 
         if (comment) {
           ctx.fillStyle = '#171A17';
-          ctx.font = '400 30px "IBM Plex Sans", sans-serif';
-          y = wrapCanvasText(ctx, `"${comment}"`, 140, y + 6, 790, 42, 3);
+          ctx.font = '400 28px "IBM Plex Sans", sans-serif';
+          y = wrapCanvasText(ctx, `"${comment}"`, 140, y + 4, 790, 38, 3);
         }
-        y += 38;
+        y += 32;
       };
 
       drawGroup('Chófer', [
