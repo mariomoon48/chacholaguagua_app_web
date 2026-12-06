@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ChachoLaGuagua">
+  <defs>
+    <clipPath id="busSquircle">
+      <rect width="512" height="512" rx="112" />
+    </clipPath>
+    <linearGradient id="titsaGreen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#00CC52" />
+      <stop offset="55%" stop-color="#00A843" />
+      <stop offset="100%" stop-color="#008535" />
+    </linearGradient>
+    <linearGradient id="glassGrad" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#22352B" />
+      <stop offset="100%" stop-color="#111C16" />
+    </linearGradient>
+    <linearGradient id="bumperGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#16211B" />
+      <stop offset="100%" stop-color="#0A100D" />
+    </linearGradient>
+    <filter id="ledGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <g clip-path="url(#busSquircle)">
+    
+    <rect width="512" height="512" fill="url(#titsaGreen)" />
+
+    
+    <path d="M 32 0 L 22 512" stroke="#006E2B" stroke-width="4" opacity="0.35" />
+    <path d="M 480 0 L 490 512" stroke="#006E2B" stroke-width="4" opacity="0.35" />
+
+    
+    <rect x="48" y="26" width="416" height="90" rx="24" fill="#0F1813" />
+    <rect x="60" y="36" width="392" height="70" rx="16" fill="#080D0A" stroke="#1E3026" stroke-width="2" />
+
+    
+    <g fill="#FFC933" filter="url(#ledGlow)">
+      
+      <circle cx="114" cy="49" r="4.5" /><circle cx="126" cy="49" r="4.5" /><circle cx="138" cy="49" r="4.5" /><circle cx="150" cy="49" r="4.5" /><circle cx="162" cy="49" r="4.5" />
+      <circle cx="138" cy="60" r="4.5" />
+      <circle cx="138" cy="71" r="4.5" />
+      <circle cx="138" cy="82" r="4.5" />
+      <circle cx="138" cy="93" r="4.5" />
+
+      
+      <circle cx="186" cy="49" r="4.5" /><circle cx="198" cy="49" r="4.5" /><circle cx="210" cy="49" r="4.5" /><circle cx="222" cy="49" r="4.5" />
+      <circle cx="186" cy="60" r="4.5" />
+      <circle cx="186" cy="71" r="4.5" /><circle cx="198" cy="71" r="4.5" /><circle cx="210" cy="71" r="4.5" />
+      <circle cx="186" cy="82" r="4.5" />
+      <circle cx="186" cy="93" r="4.5" />
+
+      
+      <circle cx="254" cy="71" r="4.5" fill="#00E05D" />
+
+      
+      <circle cx="286" cy="49" r="4.5" /><circle cx="298" cy="49" r="4.5" /><circle cx="310" cy="49" r="4.5" /><circle cx="322" cy="49" r="4.5" />
+      <circle cx="286" cy="60" r="4.5" />
+      <circle cx="286" cy="71" r="4.5" /><circle cx="298" cy="71" r="4.5" /><circle cx="310" cy="71" r="4.5" />
+      <circle cx="322" cy="82" r="4.5" />
+      <circle cx="286" cy="93" r="4.5" /><circle cx="298" cy="93" r="4.5" /><circle cx="310" cy="93" r="4.5" />
+
+      
+      <polygon points="376,43 383.5,61.5 403.5,63 388,76 393,95.5 376,84.5 359,95.5 364,76 348.5,63 368.5,61.5" />
+    </g>
+
+    
+    <path d="M -8 140 Q 256 122 520 140 L 520 330 Q 256 354 -8 330 Z" fill="#0D1511" />
+    
+    <path d="M 16 152 Q 256 135 496 152 L 496 318 Q 256 340 16 318 Z" fill="url(#glassGrad)" />
+
+    
+    <polygon points="94,142 184,139 98,324 30,318" fill="#FFFFFF" opacity="0.09" />
+    <polygon points="212,138 242,137 156,328 128,326" fill="#FFFFFF" opacity="0.06" />
+
+    
+    <path d="M 244 331 L 122 308" stroke="#080D0A" stroke-width="7" stroke-linecap="round" />
+    <path d="M 268 331 L 390 308" stroke="#080D0A" stroke-width="7" stroke-linecap="round" />
+
+    
+    <rect x="220" y="364" width="72" height="14" rx="7" fill="#0B140F" />
+    <rect x="234" y="368" width="44" height="6" rx="3" fill="#00E05D" />
+
+    
+    <path d="M 26 364 L 154 374 L 146 410 L 34 402 Z" fill="#0D1611" stroke="#006A2A" stroke-width="3" />
+    <path d="M 36 372 L 144 380 L 141 391 L 39 384 Z" fill="#F2FFF7" />
+    <path d="M 39 392 L 94 396 L 92 403 L 41 399 Z" fill="#FFB800" />
+    <circle cx="122" cy="398" r="5" fill="#D9F9E6" />
+
+    
+    <path d="M 486 364 L 358 374 L 366 410 L 478 402 Z" fill="#0D1611" stroke="#006A2A" stroke-width="3" />
+    <path d="M 476 372 L 368 380 L 371 391 L 473 384 Z" fill="#F2FFF7" />
+    <path d="M 473 392 L 418 396 L 420 403 L 471 399 Z" fill="#FFB800" />
+    <circle cx="390" cy="398" r="5" fill="#D9F9E6" />
+
+    
+    <path d="M -8 418 Q 256 444 520 418 L 520 520 L -8 520 Z" fill="url(#bumperGrad)" />
+    <path d="M 0 419 Q 256 445 512 419" fill="none" stroke="#00E05D" stroke-width="3" opacity="0.4" />
+
+    
+    <rect x="148" y="458" width="216" height="22" rx="11" fill="#1C2B23" />
+    <rect x="172" y="466" width="168" height="6" rx="3" fill="#0B120E" />
+    <circle cx="80" cy="466" r="10" fill="#E8FFF0" opacity="0.9" />
+    <circle cx="432" cy="466" r="10" fill="#E8FFF0" opacity="0.9" />
+  </g>
+</svg>

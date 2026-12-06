@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Moderación · ChachoLaGuagua</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./">
+      <div class="brand-icon"><img src="icon.svg" alt=""></div>
+      <div>
+        <div class="brand-title">ChachoLaGuagua · Moderación</div>
+        <div class="brand-sub">Panel privado de administración</div>
+      </div>
+    </a>
+    <div class="topbar-right">
+      <a href="./" class="btn-outline">Volver a la web</a>
+      <button type="button" class="btn-outline danger hidden" id="adminLogoutBtn">Salir</button>
+    </div>
+  </div>
+</header>
+
+<main class="main" style="max-width:960px;">
+  <!-- LOGIN ADMIN -->
+  <section id="loginBox" class="form-box" style="max-width:420px;margin:40px auto;background:var(--surface);">
+    <h1 style="font-size:1.12rem;margin-bottom:6px;">Acceso de moderación</h1>
+    <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">Inicia sesión con tu cuenta de administrador.</p>
+    <form id="adminLoginForm">
+      <label class="form-label" for="admEmail">Correo</label>
+      <input class="f-input" type="email" id="admEmail" required>
+      <label class="form-label" for="admPass">Contraseña</label>
+      <input class="f-input" type="password" id="admPass" required>
+      <button type="submit" class="btn-primary" style="width:100%;margin-top:14px;">Entrar al panel</button>
+    </form>
+  </section>
+
+  <!-- SIN PERMISOS -->
+  <section id="deniedBox" class="empty hidden">
+    Tu cuenta no tiene permisos de administrador. Ejecuta en Supabase la consulta para asignar <code>rol = 'admin'</code> a tu perfil.
+  </section>
+
+  <!-- PANEL -->
+  <section id="panelBox" class="hidden">
+    <div class="toolbar">
+      <div class="filter-group">
+        <button type="button" class="filter-btn active" data-adm-tab="flagged">Reportadas u ocultas</button>
+        <button type="button" class="filter-btn" data-adm-tab="all">Todas las reseñas</button>
+        <button type="button" class="filter-btn" data-adm-tab="reports">Historial de reportes</button>
+      </div>
+      <button type="button" class="btn-outline" id="admRefreshBtn">Actualizar</button>
+    </div>
+    <div id="admContent" class="reviews-grid"></div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+  const SUPABASE_URL = 'https://rmgmxnzulouwlhefxmgw.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_kKvjzi6xPfyLPZYvzfvbKQ_NdfbdMeS';
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let activeTab = 'flagged';
+  let reviews = [];
+  let reports = [];
+  const $ = id => document.getElementById(id);
+
+  function showToast(msg, type = 'ok') {
+    const el = $('toast');
+    el.textContent = msg;
+    el.className = `toast ${type} show`;
+    setTimeout(() => el.classList.remove('show'), 3000);
+  }
+  function esc(s) {
+    return s == null ? '' : String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  async function checkAccess() {
+    const { data } = await db.auth.getSession();
+    const user = data?.session?.user;
+    if (!user) {
+      $('loginBox').classList.remove('hidden');
+      $('deniedBox').classList.add('hidden');
+      $('panelBox').classList.add('hidden');
+      $('adminLogoutBtn').classList.add('hidden');
+      return;
+    }
+
+    $('adminLogoutBtn').classList.remove('hidden');
+    $('loginBox').classList.add('hidden');
+
+    const { data: prof } = await db.from('perfiles').select('rol').eq('id', user.id).maybeSingle();
+    if (!prof || prof.rol !== 'admin') {
+      $('deniedBox').classList.remove('hidden');
+      $('panelBox').classList.add('hidden');
+      return;
+    }
+
+    $('deniedBox').classList.add('hidden');
+    $('panelBox').classList.remove('hidden');
+    loadData();
+  }
+
+  async function loadData() {
+    const [r1, r2] = await Promise.all([
+      db.from('resenas').select('*').order('created_at', { ascending: false }).limit(200),
+      db.from('reportes').select('*').order('created_at', { ascending: false }).limit(200)
+    ]);
+    reviews = r1.data || [];
+    reports = r2.data || [];
+    render();
+  }
+
+  function render() {
+    const box = $('admContent');
+
+    if (activeTab === 'reports') {
+      if (!reports.length) {
+        box.innerHTML = '<div class="empty">No hay reportes registrados.</div>';
+        return;
+      }
+      box.innerHTML = reports.map(rep => `
+        <article class="review-card" style="padding:14px 16px;">
+          <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <span class="mono" style="font-weight:700;">Reseña #${esc(rep.resena_id)}</span>
+            <span class="mono" style="font-size:0.74rem;color:var(--muted);">${new Date(rep.created_at).toLocaleString('es-ES')}</span>
+          </div>
+          <p style="font-size:0.88rem;margin-bottom:10px;">${esc(rep.motivo)}</p>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn-outline danger" data-del-rep="${esc(rep.id)}">Descartar reporte</button>
+          </div>
+        </article>
+      `).join('');
+      return;
+    }
+
+    const list = activeTab === 'flagged'
+      ? reviews.filter(r => !r.visible || r.reportes_count > 0)
+      : reviews;
+
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">No hay reseñas pendientes de moderación.</div>';
+      return;
+    }
+
+    box.innerHTML = list.map(r => `
+      <article class="review-card">
+        <div class="rc-top">
+          <div class="rc-route">
+            <span class="line-plate">${esc(r.linea)}</span>
+            <div>
+              <div class="rc-headline">Reseña #${esc(r.id)} · ${r.autor_alias ? '@' + esc(r.autor_alias) : 'Invitado'}</div>
+              <div class="rc-submeta">Reportes: ${r.reportes_count || 0} · Estado: ${r.visible ? 'Visible' : 'Oculta'}</div>
+            </div>
+          </div>
+          <span class="rc-date">${new Date(r.created_at).toLocaleString('es-ES')}</span>
+        </div>
+        <div class="rc-body">
+          ${r.chofer_comentario ? `<p class="rc-comment"><strong>Chófer:</strong> ${esc(r.chofer_comentario)}</p>` : ''}
+          ${r.guagua_comentario ? `<p class="rc-comment"><strong>Guagua:</strong> ${esc(r.guagua_comentario)}</p>` : ''}
+          ${!r.chofer_comentario && !r.guagua_comentario ? '<p style="font-size:0.82rem;color:var(--muted);">Sin comentarios de texto.</p>' : ''}
+        </div>
+        <div class="rc-foot">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${r.visible
+              ? `<button type="button" class="btn-outline" data-hide="${esc(r.id)}">Ocultar</button>`
+              : `<button type="button" class="btn-primary" data-restore="${esc(r.id)}">Restaurar y limpiar reportes</button>`
+            }
+            <button type="button" class="btn-outline danger" data-delete="${esc(r.id)}">Eliminar</button>
+          </div>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  $('adminLoginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const { error } = await db.auth.signInWithPassword({
+      email: $('admEmail').value.trim(),
+      password: $('admPass').value
+    });
+    if (error) return showToast('Credenciales incorrectas.', 'error');
+    checkAccess();
+  });
+
+  $('adminLogoutBtn').addEventListener('click', async () => {
+    await db.auth.signOut();
+    checkAccess();
+  });
+
+  $('admRefreshBtn').addEventListener('click', loadData);
+
+  document.addEventListener('click', async e => {
+    const tab = e.target.closest('[data-adm-tab]');
+    if (tab) {
+      activeTab = tab.dataset.admTab;
+      document.querySelectorAll('[data-adm-tab]').forEach(b => b.classList.toggle('active', b.dataset.admTab === activeTab));
+      return render();
+    }
+    const hideBtn = e.target.closest('[data-hide]');
+    if (hideBtn) {
+      await db.from('resenas').update({ visible: false }).eq('id', hideBtn.dataset.hide);
+      showToast('Reseña ocultada.');
+      return loadData();
+    }
+    const restBtn = e.target.closest('[data-restore]');
+    if (restBtn) {
+      await db.from('resenas').update({ visible: true, reportes_count: 0 }).eq('id', restBtn.dataset.restore);
+      await db.from('reportes').delete().eq('resena_id', restBtn.dataset.restore);
+      showToast('Reseña restaurada.');
+      return loadData();
+    }
+    const delBtn = e.target.closest('[data-delete]');
+    if (delBtn) {
+      if (!confirm('¿Eliminar definitivamente esta reseña?')) return;
+      await db.from('resenas').delete().eq('id', delBtn.dataset.delete);
+      showToast('Reseña eliminada.');
+      return loadData();
+    }
+    const delRep = e.target.closest('[data-del-rep]');
+    if (delRep) {
+      await db.from('reportes').delete().eq('id', delRep.dataset.delRep);
+      showToast('Reporte descartado.');
+      return loadData();
+    }
+  });
+
+  checkAccess();
+})();
+</script>
+</body>
+</html>

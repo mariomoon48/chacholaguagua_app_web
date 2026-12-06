@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#008F39">
+  <meta name="description" content="Plataforma ciudadana independiente para valorar y consultar trayectos en guagua por Tenerife: chófer, conducción, limpieza y mantenimiento.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ChachoLaGuagua">
+
+  <!-- Open Graph / Vista previa al compartir por WhatsApp, Telegram o X -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:title" content="ChachoLaGuagua · Valoraciones de guaguas en Tenerife">
+  <meta property="og:description" content="Consulta la nota real de cada línea en Tenerife y puntúa tu trayecto (chófer, conducción, limpieza y mantenimiento).">
+  <meta property="og:image" content="icon.svg">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="ChachoLaGuagua · Tenerife">
+  <meta name="twitter:description" content="Reseñas ciudadanas y ranking en directo de las líneas de guagua en Tenerife.">
+
+  <title>ChachoLaGuagua · Tenerife</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./">
+      <div class="brand-icon" aria-hidden="true">
+        <img src="icon.svg" alt="">
+      </div>
+      <div>
+        <div class="brand-title">ChachoLaGuagua</div>
+        <div class="brand-sub">Reseñas ciudadanas de guaguas en Tenerife</div>
+      </div>
+    </a>
+
+    <nav class="nav-tabs" aria-label="Vistas principales">
+      <button type="button" class="nav-tab active" data-view="reviews">Reseñas</button>
+      <button type="button" class="nav-tab" data-view="ranking">Ranking</button>
+      <button type="button" class="nav-tab hidden" id="navAccountTab" data-view="account">Mi cuenta</button>
+    </nav>
+
+    <div class="topbar-right">
+      <a href="admin.html" id="adminLink" class="btn-outline hidden" title="Panel de moderación">Admin</a>
+      <button type="button" class="btn-outline" id="openAuthBtn">Entrar</button>
+      <button type="button" class="user-pill hidden" id="userPillBtn" title="Ir a mi cuenta">
+        <span class="user-avatar" id="userAvatar">V</span>
+        <span class="user-pill-name" id="userPillName">Viajero</span>
+      </button>
+      <button type="button" class="icon-btn" id="themeBtn" title="Cambiar modo claro u oscuro" aria-label="Cambiar modo claro u oscuro"></button>
+      <button type="button" class="btn-primary" id="openWriteBtn">+ Valorar</button>
+    </div>
+  </div>
+</header>
+
+<!-- FRANJA DE CHAPAS DE LÍNEAS -->
+<div class="line-strip-wrap">
+  <div class="line-strip" id="lineStrip" aria-label="Filtrar por línea de guagua"></div>
+</div>
+
+<main class="main">
+  <!-- VISTA 1: RESEÑAS -->
+  <section id="view-reviews" class="view-section active">
+    <section class="summary-board" aria-label="Resumen de valoraciones">
+      <div class="sum-cell">
+        <div class="sum-context" id="sumContext">Tenerife · Todas las líneas</div>
+        <div class="sum-route" id="sumRoute">Datos en directo de la comunidad</div>
+        <div class="sum-score-row">
+          <span class="sum-big" id="bigAvg">—</span>
+          <span class="sum-of">/ 5</span>
+        </div>
+        <div class="sum-total" id="totalRatingsLabel">0 valoraciones</div>
+      </div>
+
+      <div class="sum-cell">
+        <div class="hist-list" id="histogramRows"></div>
+      </div>
+
+      <div class="sum-cell">
+        <div class="split-list">
+          <div class="split-row">
+            <span class="split-name">Media chófer</span>
+            <span class="split-val" id="avgChofer">—</span>
+          </div>
+          <div class="split-row">
+            <span class="split-name">Media guagua</span>
+            <span class="split-val" id="avgGuagua">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="search-wrap">
+          <input type="text" id="searchInput" placeholder="Buscar línea, sentido, bus o comentario...">
+          <button type="button" class="search-clear" id="searchClear" aria-label="Limpiar búsqueda">✕</button>
+        </div>
+
+        <div class="filter-group" role="group" aria-label="Filtrar por puntuación">
+          <button type="button" class="filter-btn active" data-mood="all">Todas</button>
+          <button type="button" class="filter-btn" data-mood="top">4–5 ★</button>
+          <button type="button" class="filter-btn" data-mood="low">1–2 ★</button>
+        </div>
+      </div>
+
+      <div class="toolbar-right">
+        <select id="sortSelect" class="sort-select" aria-label="Ordenar reseñas">
+          <option value="recent">Más recientes</option>
+          <option value="highest">Mejor valoradas</option>
+          <option value="lowest">Peor valoradas</option>
+        </select>
+        <button type="button" class="btn-outline" id="refreshBtn">Actualizar</button>
+      </div>
+    </div>
+
+    <div class="reviews-grid" id="reviewsGrid"></div>
+    <div class="load-more-wrap hidden" id="loadMoreWrap">
+      <button type="button" class="btn-outline" id="loadMoreBtn">Cargar más reseñas</button>
+    </div>
+  </section>
+
+  <!-- VISTA 2: RANKING -->
+  <section id="view-ranking" class="view-section">
+    <div class="section-head">
+      <div>
+        <h1>Ranking de líneas en Tenerife</h1>
+        <p>Calculado en servidor sobre todas las reseñas visibles. Pulsa una línea para consultar sus trayectos.</p>
+      </div>
+      <button type="button" class="btn-primary" id="openWriteBtnRank">+ Valorar viaje</button>
+    </div>
+    <div id="rankingContainer"></div>
+  </section>
+
+  <!-- VISTA 3: MI CUENTA -->
+  <section id="view-account" class="view-section">
+    <div class="section-head">
+      <div>
+        <h1>Mi cuenta</h1>
+        <p>Gestiona tu alias público y las reseñas que hayas publicado con tu sesión.</p>
+      </div>
+      <button type="button" class="btn-outline danger" id="logoutBtn">Cerrar sesión</button>
+    </div>
+
+    <div class="account-card">
+      <div style="flex:1;min-width:240px;">
+        <div style="font-size:0.78rem;color:var(--muted);">Correo conectado</div>
+        <div class="mono" id="accEmail" style="font-size:0.9rem;font-weight:600;margin-bottom:8px;">—</div>
+        <label class="form-label" for="accAliasInput">Alias visible en tus reseñas</label>
+        <div class="account-edit-row">
+          <input class="f-input" type="text" id="accAliasInput" maxlength="24" style="max-width:260px;">
+          <button type="button" class="btn-primary" id="saveAliasBtn">Guardar alias</button>
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:0.78rem;color:var(--muted);">Tus valoraciones</div>
+        <div class="sum-big" id="accCount" style="font-size:2.1rem;">0</div>
+      </div>
+    </div>
+
+    <div class="reviews-grid" id="myReviewsGrid"></div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <span><strong>ChachoLaGuagua</strong> · Iniciativa ciudadana independiente en Tenerife. No oficial ni afiliada a ninguna empresa de transporte.</span>
+  <div class="footer-links">
+    <button type="button" data-open-modal="rules">Normas</button>
+    <button type="button" data-open-modal="cookies">Cookies</button>
+    <button type="button" data-open-modal="legal">Aviso legal y privacidad</button>
+  </div>
+</footer>
+
+<!-- MODAL: INICIAR SESIÓN / CREAR CUENTA -->
+<div class="modal-backdrop" id="modal-auth" role="dialog" aria-modal="true" aria-labelledby="title-auth">
+  <div class="modal narrow">
+    <div class="modal-head">
+      <h2 id="title-auth">Tu cuenta en ChachoLaGuagua</h2>
+      <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">✕</button>
+    </div>
+
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab active" data-auth-mode="login">Iniciar sesión</button>
+      <button type="button" class="auth-tab" data-auth-mode="signup">Crear cuenta</button>
+    </div>
+
+    <form id="authForm">
+      <div id="authAliasGroup" class="hidden">
+        <label class="form-label" for="authAlias">Alias público (sin tu nombre real)</label>
+        <input class="f-input" type="text" id="authAlias" placeholder="Ej. GuagueroTF" maxlength="24" autocomplete="nickname">
+      </div>
+
+      <label class="form-label" for="authEmail">Correo electrónico</label>
+      <input class="f-input" type="email" id="authEmail" placeholder="tu@correo.com" required autocomplete="email">
+
+      <label class="form-label" for="authPassword">Contraseña</label>
+      <input class="f-input" type="password" id="authPassword" placeholder="Mínimo 6 caracteres" minlength="6" required autocomplete="current-password">
+
+      <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px;">
+        <button type="submit" class="btn-primary" id="authSubmitBtn" style="width:100%;padding:10px;">Iniciar sesión</button>
+        <button type="button" class="rc-link" id="forgotPassBtn" style="text-align:center;">¿Olvidaste tu contraseña?</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: ESCRIBIR RESEÑA -->
+<div class="modal-backdrop" id="modal-write" role="dialog" aria-modal="true" aria-labelledby="title-write">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="title-write">Valorar trayecto en guagua</h2>
+      <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">✕</button>
+    </div>
+
+    <div class="auth-banner" id="writeAuthBanner"></div>
+
+    <div class="form-box">
+      <label class="form-label" for="linea">Línea de guagua *</label>
+      <div class="chips" id="quickLines">
+        <button type="button" class="chip mono" data-pick-line="015">015</button>
+        <button type="button" class="chip mono" data-pick-line="102">102</button>
+        <button type="button" class="chip mono" data-pick-line="110">110</button>
+        <button type="button" class="chip mono" data-pick-line="014">014</button>
+        <button type="button" class="chip mono" data-pick-line="103">103</button>
+        <button type="button" class="chip mono" data-pick-line="050">050</button>
+      </div>
+      <input class="f-input" type="text" id="linea" list="lineasCatalog" placeholder="Busca o escribe la línea (ej. 015, 111, 910...)" maxlength="10" autocomplete="off">
+      <datalist id="lineasCatalog"></datalist>
+      <div class="route-hint" id="lineaRouteHint"></div>
+
+      <div class="row-2">
+        <div>
+          <label class="form-label" for="sentido">Sentido (opcional)</label>
+          <input class="f-input" type="text" id="sentido" placeholder="Ej. Hacia SC / Sur" maxlength="40" autocomplete="off">
+        </div>
+        <div>
+          <label class="form-label" for="numGuagua">Nº guagua (opcional)</label>
+          <input class="f-input" type="text" id="numGuagua" placeholder="Ej. 4512" maxlength="8" inputmode="numeric" autocomplete="off">
+        </div>
+      </div>
+
+      <label class="form-label" for="fechaViaje">Fecha y hora del viaje *</label>
+      <div class="chips" id="timeChips">
+        <button type="button" class="chip selected" data-offset="0">Ahora</button>
+        <button type="button" class="chip" data-offset="15">Hace 15 min</button>
+        <button type="button" class="chip" data-offset="30">Hace 30 min</button>
+      </div>
+      <input class="f-input" type="datetime-local" id="fechaViaje">
+    </div>
+
+    <!-- ACORDEÓN CHÓFER -->
+    <div class="form-box accordion" id="acc-chofer">
+      <button type="button" class="acc-header" data-acc="acc-chofer" aria-expanded="false">
+        <div>
+          <span class="acc-title">Chófer</span>
+          <span class="acc-sub">Amabilidad y conducción</span>
+        </div>
+        <div class="acc-meta">
+          <span class="acc-badge" id="badge-chofer">0/2</span>
+          <span class="acc-arrow">▼</span>
+        </div>
+      </button>
+      <div class="acc-body">
+        <div id="mount-chofer_amabilidad"></div>
+        <div id="mount-chofer_conduccion"></div>
+        <label class="form-label" for="choferComentario">Comentario sobre el servicio (opcional)</label>
+        <textarea class="f-textarea" id="choferComentario" rows="2" maxlength="280" placeholder="Valora el trato o la conducción sin datos personales..."></textarea>
+        <div class="field-foot">
+          <span>Sin nombres propios, insultos ni descripciones físicas.</span>
+          <span class="mono" id="count-chofer">0/280</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACORDEÓN GUAGUA -->
+    <div class="form-box accordion" id="acc-guagua">
+      <button type="button" class="acc-header" data-acc="acc-guagua" aria-expanded="false">
+        <div>
+          <span class="acc-title">Guagua</span>
+          <span class="acc-sub">Limpieza, accesibilidad y mantenimiento</span>
+        </div>
+        <div class="acc-meta">
+          <span class="acc-badge" id="badge-guagua">0/3</span>
+          <span class="acc-arrow">▼</span>
+        </div>
+      </button>
+      <div class="acc-body">
+        <div id="mount-guagua_limpieza"></div>
+        <div id="mount-guagua_accesibilidad"></div>
+        <div id="mount-guagua_mantenimiento"></div>
+        <label class="form-label" for="guaguaComentario">Comentario sobre la guagua (opcional)</label>
+        <textarea class="f-textarea" id="guaguaComentario" rows="2" maxlength="280" placeholder="Ej. Aire acondicionado, estado de asientos, rampa..."></textarea>
+        <div class="field-foot">
+          <span>Apto para todos los públicos.</span>
+          <span class="mono" id="count-guagua">0/280</span>
+        </div>
+      </div>
+    </div>
+
+    <button type="button" class="btn-primary" id="btnSubmit" style="width:100%;padding:11px 16px;font-size:0.93rem;">Publicar reseña</button>
+  </div>
+</div>
+
+<!-- MODAL: REPORTAR RESEÑA (REAL EN SUPABASE) -->
+<div class="modal-backdrop" id="modal-report" role="dialog" aria-modal="true" aria-labelledby="title-report">
+  <div class="modal narrow">
+    <div class="modal-head">
+      <h2 id="title-report">Reportar reseña</h2>
+      <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>Al acumular 3 reportes de distintos usuarios, la reseña se oculta automáticamente hasta revisión.</p>
+      <p class="mono" id="reportSummary" style="background:var(--bg);padding:9px 11px;border-radius:6px;border:1px solid var(--border);font-size:0.78rem;color:var(--muted);"></p>
+
+      <label class="form-label" for="reportReasonSelect">Motivo del reporte</label>
+      <select class="f-select" id="reportReasonSelect">
+        <option value="Insultos o lenguaje ofensivo">Insultos o lenguaje ofensivo</option>
+        <option value="Contiene datos personales o identifica a alguien">Contiene datos personales o identifica a alguien</option>
+        <option value="Spam, publicidad o contenido repetido">Spam, publicidad o contenido repetido</option>
+        <option value="Información falsa o fuera de tema">Información falsa o fuera de tema</option>
+      </select>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="submitReportBtn" style="flex:1;">Enviar reporte</button>
+        <button type="button" class="btn-outline" data-close-modal>Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BANNER DE COOKIES -->
+<aside id="cookieBanner" class="cookie-banner" role="region" aria-label="Aviso de cookies">
+  <p class="cookie-text">
+    Usamos almacenamiento local técnico necesario (control anti-spam y sesión si decides iniciar cuenta) y, si lo aceptas, recordar el modo claro u oscuro. <strong>No usamos cookies de rastreo ni publicidad.</strong>
+  </p>
+  <div class="cookie-actions">
+    <button type="button" class="btn-outline" id="bannerConfigCookies">Configurar</button>
+    <button type="button" class="btn-outline" id="bannerMinCookies">Solo necesarias</button>
+    <button type="button" class="btn-primary" id="bannerAcceptCookies">Aceptar</button>
+  </div>
+</aside>
+
+<!-- MODAL COOKIES -->
+<div class="modal-backdrop" id="modal-cookies" role="dialog" aria-modal="true" aria-labelledby="title-cookies">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="title-cookies">Política y ajuste de cookies</h2>
+      <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>De acuerdo con la LSSI-CE y el RGPD, estos son los únicos datos almacenados en tu navegador al usar <strong>ChachoLaGuagua</strong>:</p>
+      <div class="cookie-opt">
+        <div>
+          <h3>Almacenamiento técnico necesario</h3>
+          <p>Guarda tu decisión en este panel, el límite anti-spam y tu token de sesión únicamente si eliges iniciar cuenta.</p>
+        </div>
+        <span class="status-pill on">Siempre activo</span>
+      </div>
+      <div class="cookie-opt">
+        <div>
+          <h3>Preferencias de visualización</h3>
+          <p>Recuerda si prefieres ver la web en modo claro o modo oscuro entre visitas.</p>
+        </div>
+        <label class="switch" aria-label="Recordar tema claro u oscuro">
+          <input type="checkbox" id="cookiePrefToggle" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="cookie-opt">
+        <div>
+          <h3>Analítica y publicidad de terceros</h3>
+          <p>No instalamos cookies publicitarias, rastreadores ni perfilado comercial.</p>
+        </div>
+        <span class="status-pill off">No usamos</span>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="saveCookiePrefsBtn" style="flex:1;">Guardar selección</button>
+        <button type="button" class="btn-outline" id="acceptAllCookiesModalBtn">Aceptar todo</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AVISO LEGAL Y PRIVACIDAD -->
+<div class="modal-backdrop" id="modal-legal" role="dialog" aria-modal="true" aria-labelledby="title-legal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="title-legal">Aviso legal y privacidad</h2>
+      <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <p><strong>Proyecto independiente:</strong> ChachoLaGuagua es una iniciativa ciudadana sin ánimo de lucro creada por viajeros de Tenerife. No es un servicio oficial ni guarda relación con ninguna empresa de transporte.</p>
+      <p><strong>Tratamiento de cuentas:</strong> Crear cuenta es opcional. Si te registras, tu correo se utiliza exclusivamente para autenticarte y permitirte gestionar o eliminar tus reseñas; nunca se muestra públicamente ni se cede a terceros.</p>
+      <p><strong>Retirada de contenidos:</strong> Cualquier persona puede reportar una reseña. Las publicaciones con 3 reportes se ocultan de forma automática hasta su revisión.</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NORMAS -->
+<div class="modal-backdrop" id="modal-rules" role="dialog" aria-modal="true" aria-labelledby="title-rules">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="title-rules">Normas de la comunidad</h2>
+      <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>ChachoLaGuagua es un espacio apto para <strong>todos los públicos</strong>. Al publicar aceptas estas normas:</p>
+      <ul>
+        <li><strong>Cero insultos:</strong> Prohibidas palabras malsonantes, ataques personales, amenazas o discriminación.</li>
+        <li><strong>Sin datos personales:</strong> No publiques nombres propios, descripciones físicas, teléfonos, correos, DNI ni matrículas.</li>
+        <li><strong>Opina sobre el servicio:</strong> Centra tus reseñas en puntualidad, conducción, trato, limpieza, accesibilidad y mantenimiento.</li>
+        <li><strong>Sin spam ni enlaces:</strong> Evita publicidad o publicaciones repetidas.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
