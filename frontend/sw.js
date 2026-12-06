@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chacholaguagua-v4';
+const CACHE_NAME = 'chacholaguagua-v5';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -30,6 +30,7 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/admin.js')) return;
 
   event.respondWith(
     fetch(req)
